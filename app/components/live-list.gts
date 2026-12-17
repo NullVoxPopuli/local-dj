@@ -130,11 +130,11 @@ export class LiveList extends Component<{ Element: HTMLElement }> {
               {{#each result.data as |entry|}}
                 <li class="entry" data-status={{entry.status}} data-test-live-entry={{entry.id}}>
                   <span class="number">{{numberOf entry}}</span>
+                  <span class="time">{{formatTime entry.track.duration}}</span>
                   <span class="song">
                     <span class="title" data-test-live-title>{{entry.track.title}}</span>
                     <span class="byline">{{byline entry}}</span>
                   </span>
-                  <span class="time">{{formatTime entry.track.duration}}</span>
 
                   <span class="actions">
                     {{#if (eq entry.status "playing")}}
@@ -238,7 +238,7 @@ export class LiveList extends Component<{ Element: HTMLElement }> {
 
       .entry {
         display: grid;
-        grid-template-columns: 2.5rem 1fr auto auto;
+        grid-template-columns: 2.5rem 3.5em minmax(0, 1fr) auto;
         align-items: center;
         gap: var(--gap-3);
         padding: var(--padding-2);
@@ -260,8 +260,13 @@ export class LiveList extends Component<{ Element: HTMLElement }> {
         font-size: 0.875rem;
       }
 
-      .number {
+      .number,
+      .time {
         text-align: end;
+      }
+
+      .time {
+        opacity: 0.8;
       }
 
       .song {
