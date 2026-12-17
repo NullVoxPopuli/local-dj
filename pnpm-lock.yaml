@@ -5,6 +5,9 @@ settings:
   excludeLinksFromLockfile: false
 
 patchedDependencies:
+  '@svg-jar/plugin@1.2.0':
+    hash: 933aff5308500cc796bad784cce55177bd5fb85fb0e42a4545d10340d5675474
+    path: patches/@svg-jar__plugin@1.2.0.patch
   ember-primitives@0.68.1:
     hash: 47e97ac99872b4e416a9f42b56bb69b17680b50636d1d86b5cb0aa636b32f6d1
     path: patches/ember-primitives@0.68.1.patch
@@ -60,7 +63,7 @@ importers:
         version: 13.6.1
       nvp.ui:
         specifier: ^0.24.0
-        version: 0.24.0(@babel/core@8.1.8)(@svg-jar/plugin@1.2.0(@glint/template@1.11.2)(ember-source@7.4.2(@glimmer/component@2.2.1))(rolldown@1.5.1)(vite@8.4.4(@types/node@26.6.12)(terser@5.51.4)))(ember-source@7.4.2(@glimmer/component@2.2.1))
+        version: 0.24.0(@babel/core@8.1.8)(@svg-jar/plugin@1.2.0(patch_hash=933aff5308500cc796bad784cce55177bd5fb85fb0e42a4545d10340d5675474)(@glint/template@1.11.2)(ember-source@7.4.2(@glimmer/component@2.2.1))(rolldown@1.5.1)(vite@8.4.4(@types/node@26.6.12)(terser@5.51.4)))(ember-source@7.4.2(@glimmer/component@2.2.1))
       reactiveweb:
         specifier: ^1.9.4
         version: 1.9.4(@babel/core@8.1.8)(@ember/test-waiters@4.1.2)(@glimmer/component@2.2.1)(@glint/template@1.11.2)
@@ -109,7 +112,7 @@ importers:
         version: 7.2.0(@babel/core@8.1.8)(@babel/eslint-parser@8.1.8(@babel/core@8.1.8)(eslint@10.17.0))(@typescript-eslint/utils@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0)(typescript@7.1.0-dev.20261202.1))(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.10)(eslint-plugin-import-x@4.20.3(@typescript-eslint/parser@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0)(typescript@7.1.0-dev.20261202.1))(@typescript-eslint/utils@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0)(typescript@7.1.0-dev.20261202.1))(eslint-import-resolver-node@0.3.10)(eslint@10.17.0))(eslint@10.17.0)(prettier@3.10.3)(typescript@7.1.0-dev.20261202.1)
       '@svg-jar/plugin':
         specifier: ^1.2.0
-        version: 1.2.0(@glint/template@1.11.2)(ember-source@7.4.2(@glimmer/component@2.2.1))(rolldown@1.5.1)(vite@8.4.4(@types/node@26.6.12)(terser@5.51.4))
+        version: 1.2.0(patch_hash=933aff5308500cc796bad784cce55177bd5fb85fb0e42a4545d10340d5675474)(@glint/template@1.11.2)(ember-source@7.4.2(@glimmer/component@2.2.1))(rolldown@1.5.1)(vite@8.4.4(@types/node@26.6.12)(terser@5.51.4))
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12
@@ -7808,7 +7811,7 @@ snapshots:
 
   '@socket.io/component-emitter@3.1.2': {}
 
-  '@svg-jar/plugin@1.2.0(@glint/template@1.11.2)(ember-source@7.4.2(@glimmer/component@2.2.1))(rolldown@1.5.1)(vite@8.4.4(@types/node@26.6.12)(terser@5.51.4))':
+  '@svg-jar/plugin@1.2.0(patch_hash=933aff5308500cc796bad784cce55177bd5fb85fb0e42a4545d10340d5675474)(@glint/template@1.11.2)(ember-source@7.4.2(@glimmer/component@2.2.1))(rolldown@1.5.1)(vite@8.4.4(@types/node@26.6.12)(terser@5.51.4))':
     dependencies:
       '@eksml/xml': 0.2.0
       magic-string: 1.5.1
@@ -11113,7 +11116,7 @@ snapshots:
     dependencies:
       boolbase: 1.0.0
 
-  nvp.ui@0.24.0(@babel/core@8.1.8)(@svg-jar/plugin@1.2.0(@glint/template@1.11.2)(ember-source@7.4.2(@glimmer/component@2.2.1))(rolldown@1.5.1)(vite@8.4.4(@types/node@26.6.12)(terser@5.51.4)))(ember-source@7.4.2(@glimmer/component@2.2.1)):
+  nvp.ui@0.24.0(@babel/core@8.1.8)(@svg-jar/plugin@1.2.0(patch_hash=933aff5308500cc796bad784cce55177bd5fb85fb0e42a4545d10340d5675474)(@glint/template@1.11.2)(ember-source@7.4.2(@glimmer/component@2.2.1))(rolldown@1.5.1)(vite@8.4.4(@types/node@26.6.12)(terser@5.51.4)))(ember-source@7.4.2(@glimmer/component@2.2.1)):
     dependencies:
       '@ember/test-helpers': 5.8.1(@babel/core@8.1.8)
       '@ember/test-waiters': 4.1.2
@@ -11121,7 +11124,7 @@ snapshots:
       '@glimmer/component': 2.2.1
       '@glint/template': 1.11.2
       '@material-symbols/svg-600': 0.50.0
-      '@svg-jar/plugin': 1.2.0(@glint/template@1.11.2)(ember-source@7.4.2(@glimmer/component@2.2.1))(rolldown@1.5.1)(vite@8.4.4(@types/node@26.6.12)(terser@5.51.4))
+      '@svg-jar/plugin': 1.2.0(patch_hash=933aff5308500cc796bad784cce55177bd5fb85fb0e42a4545d10340d5675474)(@glint/template@1.11.2)(ember-source@7.4.2(@glimmer/component@2.2.1))(rolldown@1.5.1)(vite@8.4.4(@types/node@26.6.12)(terser@5.51.4))
       '@universal-ember/table': 4.1.1(@babel/core@8.1.8)(@ember/test-helpers@5.8.1(@babel/core@8.1.8))(@ember/test-waiters@4.1.2)(@glimmer/component@2.2.1)(@glint/template@1.11.2)(ember-source@7.4.2(@glimmer/component@2.2.1))
       decorator-transforms: 2.4.0(@babel/core@8.1.8)
       ember-mobile-menu: 6.1.0(@babel/core@8.1.8)(@ember/test-helpers@5.8.1(@babel/core@8.1.8))(@glint/template@1.11.2)(ember-resources@7.1.0(@glimmer/component@2.2.1)(@glint/template@1.11.2))(ember-source@7.4.2(@glimmer/component@2.2.1))
