@@ -12,17 +12,21 @@ import { getPromiseState } from "reactiveweb/get-promise-state";
 
 import {
   addLibraryFolder,
+  openFolderDialog,
   queryLibraryFolders,
   removeLibraryFolder,
   scanLibraryFolder,
 } from "#app/builders/library-folders.ts";
-import FolderIcon from "~icons/material-symbols/library-music-outline";
+import { messageOf, statusOf } from "#app/utils/request-error.ts";
+import AddFolderIcon from "~icons/material-symbols/create-new-folder-outline";
+import FolderIcon from "~icons/material-symbols/folder-outline";
+import LibraryIcon from "~icons/material-symbols/library-music-outline";
 
 import type { LibraryFolder } from "#app/data/schemas.ts";
 import type Store from "#app/services/store.ts";
 
-function messageOf(error: unknown) {
-  return error instanceof Error ? error.message : "Something went wrong.";
+function hasNoDialog(error: unknown) {
+  return statusOf(error) === 501;
 }
 
 function scannedAt(folder: LibraryFolder) {
@@ -44,17 +48,21 @@ class FolderRow extends Component<{ Args: { folder: LibraryFolder } }> {
 
   <template>
     <li class="folder">
+      <FolderIcon class="icon" aria-hidden="true" />
       <span class="path">{{@folder.path}}</span>
       <span class="details">
-        {{@folder.trackCount}}
-        songs, scanned
-        {{scannedAt @folder}}
+        {{#if this.state.isLoading}}
+          <Spinner @size="small" aria-hidden="true" />
+          Scanning…
+        {{else}}
+          {{@folder.trackCount}}
+          songs · scanned
+          {{scannedAt @folder}}
+        {{/if}}
       </span>
       <span class="actions">
-        {{#if this.state.isLoading}}
-          <Spinner @size="small" aria-label="Scanning {{@folder.path}}" />
-        {{/if}}
         <Button
+          @variant="bare"
           @onClick={{this.rescan}}
           @disabled={{if this.state.isLoading "Scanning now"}}
           aria-label="Scan {{@folder.path}} again"
@@ -74,34 +82,50 @@ class FolderRow extends Component<{ Args: { folder: LibraryFolder } }> {
     <style scoped>
       .folder {
         display: grid;
-        grid-template-columns: 1fr auto;
-        gap: var(--gap-1) var(--gap-3);
-        padding-block: var(--padding-2);
-        border-block-end: var(--border-width) var(--border-style) var(--border-color);
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        grid-template-areas:
+          "icon path actions"
+          "icon details actions"
+          "error error error";
+        align-items: center;
+        gap: 0 var(--gap-3);
+        padding: var(--padding-2) var(--padding-3);
+        border-radius: var(--radius);
+        background: color-mix(in oklab, var(--color-page-background), var(--color-text) 5%);
+      }
+
+      .icon {
+        grid-area: icon;
+        font-size: 1.5rem;
+        opacity: 0.8;
       }
 
       .path {
+        grid-area: path;
         font-family: ui-monospace, monospace;
+        font-size: 0.875rem;
         overflow-wrap: anywhere;
       }
 
       .details {
-        grid-column: 1;
-        font-size: 0.875rem;
-        opacity: 0.8;
-      }
-
-      .actions {
-        grid-column: 2;
-        grid-row: 1 / span 2;
+        grid-area: details;
         display: flex;
         align-items: center;
         gap: var(--gap-2);
+        font-size: 0.8125rem;
+        opacity: 0.75;
+      }
+
+      .actions {
+        grid-area: actions;
+        display: flex;
+        align-items: center;
+        gap: var(--gap-1);
       }
 
       .error {
-        grid-column: 1 / -1;
-        margin: 0;
+        grid-area: error;
+        margin: var(--gap-2) 0 0;
         color: var(--color-danger-text);
       }
     </style>
@@ -114,124 +138,214 @@ class FolderRow extends Component<{ Args: { folder: LibraryFolder } }> {
 export class LibraryFolders extends Component {
   @service declare store: Store;
 
+  @tracked choosing: Promise<unknown> | undefined;
   @tracked adding: Promise<unknown> | undefined;
 
-  get state() {
+  get choice() {
+    return this.choosing ? getPromiseState(this.choosing) : undefined;
+  }
+
+  get scan() {
     return this.adding ? getPromiseState(this.adding) : undefined;
   }
 
-  add = (event: SubmitEvent) => {
+  get isBusy() {
+    return Boolean(this.choice?.isLoading || this.scan?.isLoading);
+  }
+
+  get noDialog() {
+    return hasNoDialog(this.choice?.error);
+  }
+
+  #add(path: string) {
+    this.adding = this.store.request(addLibraryFolder(path));
+
+    return this.adding;
+  }
+
+  choose = () => {
+    this.adding = undefined;
+    this.choosing = this.store.request(openFolderDialog()).then(({ content }) => {
+      if (content.meta.path) return this.#add(content.meta.path);
+    });
+  };
+
+  type = (event: SubmitEvent) => {
     event.preventDefault();
 
     const form = event.currentTarget as HTMLFormElement;
     const { path } = dataFromEvent(event);
 
-    this.adding = this.store
-      .request(addLibraryFolder(typeof path === "string" ? path : ""))
-      .then(() => form.reset());
+    /**
+     * A refused path shows through `this.scan`, so the form only resets on success.
+     */
+    this.#add(typeof path === "string" ? path : "").then(
+      () => form.reset(),
+      () => undefined,
+    );
   };
 
   <template>
     <Dialog as |d|>
       <Button @onClick={{d.open}} {{d.focusOnClose}}>
-        <:start><FolderIcon aria-hidden="true" /></:start>
+        <:start><LibraryIcon aria-hidden="true" /></:start>
         <:default>Library folders</:default>
       </Button>
 
-      <d.Dialog @title="Library folders" closedby="any">
-        <p class="intro">local-dj looks for music in these folders and in the folders inside them.</p>
+      <d.Dialog @title="Library folders" closedby="any" class="library-folders">
+        <:default>
+          <p class="intro">local-dj plays the music in these folders, and in the folders inside
+            them.</p>
 
-        <Request
-          @query={{(queryLibraryFolders)}}
-          @autorefresh={{true}}
-          @autorefreshBehavior="refresh"
-        >
-          <:loading>Loading folders…</:loading>
-          <:content as |result|>
-            {{#if result.data.length}}
-              <ul class="folders">
-                {{#each result.data as |folder|}}
-                  <FolderRow @folder={{folder}} />
-                {{/each}}
-              </ul>
-            {{else}}
-              <p>No folders yet.</p>
+          <Request
+            @query={{(queryLibraryFolders)}}
+            @autorefresh={{true}}
+            @autorefreshBehavior="refresh"
+          >
+            <:loading>Loading folders…</:loading>
+            <:content as |result|>
+              {{#if result.data.length}}
+                <ul class="folders">
+                  {{#each result.data as |folder|}}
+                    <FolderRow @folder={{folder}} />
+                  {{/each}}
+                </ul>
+              {{else}}
+                <p class="empty">
+                  <FolderIcon aria-hidden="true" />
+                  No folders yet.
+                </p>
+              {{/if}}
+            </:content>
+            <:error as |error|>
+              <p role="alert">Could not load the folders: {{error.message}}</p>
+            </:error>
+          </Request>
+
+          <div class="status" aria-live="polite">
+            {{#if this.choice.isLoading}}
+              <Spinner @size="small" aria-hidden="true" />
+              Pick a folder in the window that opened on the server's screen.
+            {{else if this.scan.isLoading}}
+              <Spinner @size="small" aria-hidden="true" />
+              Scanning the folder. A large folder can take a few minutes.
+            {{else if this.scan.error}}
+              <span class="error" role="alert">{{messageOf this.scan.error}}</span>
+            {{else if this.noDialog}}
+              This computer has no folder dialog. Type the path below.
+            {{else if this.choice.error}}
+              <span class="error" role="alert">{{messageOf this.choice.error}}</span>
             {{/if}}
-          </:content>
-          <:error as |error|>
-            <p role="alert">Could not load the folders: {{error.message}}</p>
-          </:error>
-        </Request>
-
-        <form class="add" {{on "submit" this.add}}>
-          <label for="library-folder-path">Folder on this computer</label>
-          <div class="add-row">
-            <input
-              id="library-folder-path"
-              name="path"
-              required
-              placeholder="/home/me/Music"
-              autocomplete="off"
-            />
-            <Button
-              type="submit"
-              @variant="primary"
-              @disabled={{if this.state.isLoading "Scanning the new folder"}}
-            >Add folder</Button>
           </div>
-          {{#if this.state.isLoading}}
-            <p class="status"><Spinner @size="small" aria-hidden="true" />
-              Scanning the folder. A large folder can take a few minutes.</p>
-          {{else if this.state.error}}
-            <p class="error" role="alert">{{messageOf this.state.error}}</p>
-          {{/if}}
-        </form>
+
+          <details class="type-path" open={{this.noDialog}}>
+            <summary>Type a path instead</summary>
+            <p class="hint">For example, when this browser is on a phone and the server is on
+              another computer.</p>
+            <form class="path-form" {{on "submit" this.type}}>
+              <input
+                name="path"
+                required
+                aria-label="Folder path on the server"
+                placeholder="/home/me/Music"
+                autocomplete="off"
+                spellcheck="false"
+              />
+              <Button
+                type="submit"
+                @disabled={{if this.isBusy "Wait for the folder that is being added"}}
+              >Add</Button>
+            </form>
+          </details>
+        </:default>
+
+        <:footer>
+          <Button
+            @variant="primary"
+            @onClick={{this.choose}}
+            @disabled={{if this.isBusy "Wait for the folder that is being added"}}
+          >
+            <:start><AddFolderIcon aria-hidden="true" /></:start>
+            <:default>Add a folder…</:default>
+          </Button>
+        </:footer>
       </d.Dialog>
     </Dialog>
 
     <style scoped>
+      .library-folders {
+        inline-size: min(40rem, 100vw - 2rem);
+      }
+
       .intro {
         margin-block-start: 0;
+        opacity: 0.85;
       }
 
       .folders {
+        display: grid;
+        gap: var(--gap-2);
         margin: 0;
         padding: 0;
         list-style: none;
       }
 
-      .add {
-        display: grid;
-        gap: var(--gap-2);
-        margin-block-start: var(--padding-4);
-      }
-
-      label {
-        font-weight: 600;
-      }
-
-      .add-row {
+      .empty {
         display: flex;
+        align-items: center;
+        gap: var(--gap-2);
+        margin: 0;
+        padding: var(--padding-4);
+        border: var(--border-width) dashed
+          color-mix(in oklab, var(--color-page-background), var(--color-text) 25%);
+        border-radius: var(--radius);
+        justify-content: center;
+        opacity: 0.8;
+      }
+
+      .status {
+        display: flex;
+        align-items: center;
+        gap: var(--gap-2);
+        min-block-size: 1.5rem;
+        margin-block: var(--padding-3);
+        font-size: 0.875rem;
+      }
+
+      .error {
+        color: var(--color-danger-text);
+      }
+
+      .type-path summary {
+        cursor: pointer;
+        font-size: 0.875rem;
+        opacity: 0.85;
+      }
+
+      .hint {
+        margin: var(--gap-2) 0;
+        font-size: 0.8125rem;
+        opacity: 0.75;
+      }
+
+      .path-form {
+        display: flex;
+        align-items: stretch;
         gap: var(--gap-2);
       }
 
       input {
         flex: 1;
-        padding: var(--padding-2);
+        min-inline-size: 0;
+        padding: var(--padding-1) var(--padding-2);
+        border: var(--border-width) var(--border-style)
+          color-mix(in oklab, var(--color-page-background), var(--color-text) 25%);
         border-radius: var(--radius);
+        background: color-mix(in oklab, var(--color-page-background), var(--color-text) 4%);
+        color: inherit;
         font: inherit;
-      }
-
-      .status,
-      .error {
-        display: flex;
-        align-items: center;
-        gap: var(--gap-2);
-        margin: 0;
-      }
-
-      .error {
-        color: var(--color-danger-text);
+        font-family: ui-monospace, monospace;
+        font-size: 0.875rem;
       }
     </style>
   </template>

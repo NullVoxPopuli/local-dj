@@ -1,5 +1,6 @@
 import { cacheKeyFor } from "@warp-drive/core";
-import { withReactiveResponse } from "@warp-drive/core/request";
+import { withReactiveResponse, withResponseType } from "@warp-drive/core/request";
+import { SkipCache } from "@warp-drive/core/types/request";
 
 import type { RequestInfo } from "@warp-drive/core/types/request";
 import type { LibraryFolder } from "#app/data/schemas.ts";
@@ -49,4 +50,25 @@ export function removeLibraryFolder(folder: LibraryFolder): RequestInfo {
     records: [cacheKeyFor(folder)],
     cacheOptions: { types },
   };
+}
+
+interface FolderDialogResult {
+  meta: {
+    /**
+     * `null` when the user closes the dialog with no folder.
+     */
+    path: string | null;
+  };
+}
+
+/**
+ * Opens the folder dialog of the computer that runs the server.
+ * The response comes when the user picks a folder or closes the dialog.
+ */
+export function openFolderDialog() {
+  return withResponseType<FolderDialogResult>({
+    url: "/api/folder-dialog",
+    method: "POST",
+    cacheOptions: { [SkipCache]: true },
+  });
 }

@@ -12,7 +12,7 @@ if (typeof module !== "undefined") {
      * The tests use the real server, with a library of generated songs.
      */
     on_start: {
-      command: "exec node ../server/test/acceptance-server.ts",
+      command: "LOCAL_DJ_FOLDER_DIALOG=off exec node ../server/test/acceptance-server.ts",
       wait_for_text: "acceptance server is ready",
       wait_for_text_timeout: 30000,
     },

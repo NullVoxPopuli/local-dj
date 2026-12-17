@@ -36,7 +36,7 @@
     "start:server": "node --watch-path=server server/main.ts",
     "start:app": "vite",
     "serve": "node server/main.ts",
-    "test:server": "node --test server/test/"
+    "test:server": "LOCAL_DJ_FOLDER_DIALOG=off node --test server/test/"
   },
   "dependencies": {
     "@embroider/macros": "^1.21.4",
@@ -47,6 +47,7 @@
     "@warp-drive/ember": "~5.9.1",
     "@warp-drive/json-api": "~5.9.1",
     "@warp-drive/utilities": "~5.9.1",
+    "dbus-next": "^0.10.2",
     "decorator-transforms": "^2.4.0",
     "ember-modifier": "^4.3.0",
     "ember-primitives": "^0.68.1",

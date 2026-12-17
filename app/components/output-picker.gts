@@ -7,6 +7,7 @@ import { Request } from "@warp-drive/ember";
 import { getPromiseState } from "reactiveweb/get-promise-state";
 
 import { queryOutputs } from "#app/builders/decks.ts";
+import { messageOf } from "#app/utils/request-error.ts";
 import SpeakerIcon from "~icons/material-symbols/speaker-outline";
 
 import type { Deck } from "#app/data/schemas.ts";
@@ -31,9 +32,7 @@ export class OutputPicker extends Component<Signature> {
   get error() {
     const error: unknown = this.change ? getPromiseState(this.change).error : undefined;
 
-    if (!error) return undefined;
-
-    return error instanceof Error ? error.message : "Could not use this device.";
+    return error ? messageOf(error, "Could not use this device.") : undefined;
   }
 
   pick = (event: Event) => {

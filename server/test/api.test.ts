@@ -128,6 +128,15 @@ describe("library folders", () => {
   });
 });
 
+describe("folder dialog", () => {
+  test("without a dialog on the server, the API says so", async () => {
+    const { status, json } = await call("POST", "/folder-dialog");
+
+    assert.equal(status, 501);
+    assert.match(json.errors[0]?.detail ?? "", /dialog is off/);
+  });
+});
+
 describe("tracks", () => {
   test("reads tags, and uses the file name when there are none", async () => {
     const { json } = await call<Resource[]>("GET", "/tracks?sort=title");

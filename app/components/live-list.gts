@@ -14,6 +14,7 @@ import {
   queryLiveEntries,
   removeLiveEntry,
 } from "#app/builders/live-entries.ts";
+import { messageOf } from "#app/utils/request-error.ts";
 import { formatTime } from "#app/utils/time.ts";
 import DownIcon from "~icons/material-symbols/arrow-downward";
 import UpIcon from "~icons/material-symbols/arrow-upward";
@@ -61,9 +62,7 @@ export class LiveList extends Component<{ Element: HTMLElement }> {
   get error() {
     const error: unknown = this.change ? getPromiseState(this.change).error : undefined;
 
-    if (!error) return undefined;
-
-    return error instanceof Error ? error.message : "The change did not work.";
+    return error ? messageOf(error, "The change did not work.") : undefined;
   }
 
   #run(change: Promise<unknown>) {

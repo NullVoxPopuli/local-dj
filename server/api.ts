@@ -5,6 +5,7 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 
+import { chooseFolder, NoFolderDialog } from "./folder-dialog.ts";
 import { type Folder, type Library, LibraryError, type LiveEntry, type Track } from "./library.ts";
 
 import type { DeckState } from "./deck.ts";
@@ -104,7 +105,8 @@ export function createApp(
   const api = new Hono();
 
   api.onError((error, c) => {
-    const status = error instanceof LibraryError ? error.status : 500;
+    const status =
+      error instanceof LibraryError ? error.status : error instanceof NoFolderDialog ? 501 : 500;
 
     if (status === 500) console.error(error);
 
@@ -129,6 +131,26 @@ export function createApp(
     const folder = await library.addFolder(path);
 
     return c.json({ data: folderResource(library, folder) }, 201, { "Content-Type": JSON_API });
+  });
+
+  let dialogOpen = false;
+
+  /**
+   * Opens a folder dialog on the computer that runs the server, and answers when the user is done.
+   * `meta.path` is the chosen folder, or `null` when the user cancels.
+   */
+  api.post("/folder-dialog", async (c) => {
+    if (dialogOpen) throw new LibraryError(409, "A folder dialog is already open on the server.");
+
+    dialogOpen = true;
+
+    try {
+      const path = await chooseFolder();
+
+      return c.json({ data: null, meta: { path } }, 200, { "Content-Type": JSON_API });
+    } finally {
+      dialogOpen = false;
+    }
   });
 
   api.post("/library-folders/:id/scan", async (c) => {
