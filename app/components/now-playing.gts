@@ -1,13 +1,8 @@
 import Component from "@glimmer/component";
 import { service } from "@ember/service";
 
-import { Button } from "nvp.ui/button";
-
 import { artURL } from "#app/builders/tracks.ts";
 import MusicIcon from "~icons/material-symbols/music-note";
-import PauseIcon from "~icons/material-symbols/pause";
-import PlayIcon from "~icons/material-symbols/play-arrow";
-import NextIcon from "~icons/material-symbols/skip-next";
 
 import { SeekBar } from "./seek-bar.gts";
 
@@ -26,8 +21,6 @@ export class NowPlaying extends Component<{ Element: HTMLElement }> {
   get track() {
     return this.deck.track;
   }
-
-  toggle = () => this.decks.togglePause(this.deck);
 
   get art() {
     return this.track ? artURL(this.track) : undefined;
@@ -60,28 +53,6 @@ export class NowPlaying extends Component<{ Element: HTMLElement }> {
           {{/if}}
         </div>
 
-        <div class="controls">
-          <Button
-            @variant="primary"
-            @onClick={{this.toggle}}
-            aria-label={{if this.deck.paused "Play" "Pause"}}
-            data-test-play-pause
-          >
-            {{#if this.deck.paused}}
-              <PlayIcon aria-hidden="true" />
-            {{else}}
-              <PauseIcon aria-hidden="true" />
-            {{/if}}
-          </Button>
-          <Button
-            @tooltip="Play the next song in Live"
-            @onClick={{this.decks.next}}
-            aria-label="Next song"
-          >
-            <NextIcon aria-hidden="true" />
-          </Button>
-        </div>
-
         <SeekBar class="progress" @deck={{this.deck}} @label="Song position" />
       </div>
     </section>
@@ -97,14 +68,14 @@ export class NowPlaying extends Component<{ Element: HTMLElement }> {
       }
 
       .layout {
-        --art-size: max(3.5rem, min(100cqb - 1rem, 35cqi));
+        --art-size: max(3.5rem, min(100cqb - 1rem, 50cqi));
         --seek-time-size: max(0.875rem, min(5cqb, 1.6cqi));
 
         display: grid;
-        grid-template-columns: var(--art-size) minmax(0, 1fr) auto;
+        grid-template-columns: var(--art-size) minmax(0, 1fr);
         grid-template-areas:
-          "art song controls"
-          "art progress progress";
+          "art song"
+          "art progress";
         align-content: center;
         align-items: center;
         gap: max(0.25rem, 3cqb) max(0.75rem, 2.5cqi);
@@ -143,7 +114,7 @@ export class NowPlaying extends Component<{ Element: HTMLElement }> {
       }
 
       .title {
-        font-size: max(1.125rem, min(12cqb, 4.5cqi));
+        font-size: max(1.125rem, min(12cqb, 5cqi));
         font-weight: 600;
         line-height: 1.2;
       }
@@ -151,26 +122,6 @@ export class NowPlaying extends Component<{ Element: HTMLElement }> {
       .byline {
         font-size: max(0.875rem, min(6cqb, 2.2cqi));
         opacity: 0.8;
-      }
-
-      .controls {
-        grid-area: controls;
-        align-self: end;
-        display: flex;
-        gap: var(--gap-2);
-        font-size: max(1rem, min(7cqb, 2.5cqi));
-      }
-
-      /**
-       * A button keeps the browser's fixed font size and a fixed line height,
-       * so these buttons take both from the controls to grow with them.
-       */
-      .controls :global(.nvp__button) {
-        --line-height: 1.5em;
-        --button-padding-y: 0.25em;
-        --button-padding-x: 0.75em;
-
-        font-size: inherit;
       }
 
       .progress {
@@ -183,14 +134,13 @@ export class NowPlaying extends Component<{ Element: HTMLElement }> {
        */
       @container (aspect-ratio < 4 / 5) {
         .layout {
-          --art-size: max(4rem, min(45cqb, 80cqi));
+          --art-size: max(4rem, min(60cqb, 90cqi));
           --seek-time-size: max(0.875rem, min(2.5cqb, 4cqi));
 
           grid-template-columns: minmax(0, 1fr);
           grid-template-areas:
             "art"
             "song"
-            "controls"
             "progress";
           justify-items: center;
           text-align: center;
@@ -207,10 +157,6 @@ export class NowPlaying extends Component<{ Element: HTMLElement }> {
 
         .byline {
           font-size: max(0.875rem, min(3cqb, 4cqi));
-        }
-
-        .controls {
-          font-size: max(1rem, min(4cqb, 6cqi));
         }
       }
 

@@ -19,7 +19,9 @@ import { formatTime } from "#app/utils/time.ts";
 import DownIcon from "~icons/material-symbols/arrow-downward";
 import UpIcon from "~icons/material-symbols/arrow-upward";
 import CloseIcon from "~icons/material-symbols/close";
+import PauseIcon from "~icons/material-symbols/pause";
 import NowIcon from "~icons/material-symbols/play-arrow";
+import NextIcon from "~icons/material-symbols/skip-next";
 
 import { OutputPicker } from "./output-picker.gts";
 
@@ -71,6 +73,10 @@ export class LiveList extends Component<{ Element: HTMLElement }> {
 
   dismiss = () => (this.change = undefined);
 
+  togglePause = () => this.#run(this.decks.togglePause(this.decks.live));
+
+  next = () => this.#run(this.decks.next());
+
   playNow = (entry: LiveEntry) => this.#run(this.store.request(playLiveEntry(entry)));
 
   moveUp = (entry: LiveEntry) =>
@@ -84,7 +90,30 @@ export class LiveList extends Component<{ Element: HTMLElement }> {
   <template>
     <section class="live" aria-labelledby="live-heading" ...attributes>
       <header class="panel-header">
-        <h2 id="live-heading">Live</h2>
+        <div class="title-row">
+          <h2 id="live-heading">Live</h2>
+          <div class="transport">
+            <Button
+              @variant="primary"
+              @onClick={{this.togglePause}}
+              aria-label={{if this.decks.live.paused "Play" "Pause"}}
+              data-test-play-pause
+            >
+              <:start>
+                {{#if this.decks.live.paused}}
+                  <NowIcon class="button-icon" aria-hidden="true" />
+                {{else}}
+                  <PauseIcon class="button-icon" aria-hidden="true" />
+                {{/if}}
+              </:start>
+              <:default>{{if this.decks.live.paused "Play" "Pause"}}</:default>
+            </Button>
+            <Button @onClick={{this.next}} aria-label="Next song">
+              <:start><NextIcon class="button-icon" aria-hidden="true" /></:start>
+              <:default>Next</:default>
+            </Button>
+          </div>
+        </div>
         <OutputPicker @deck={{this.decks.live}} @label="Live output" />
       </header>
 
@@ -171,6 +200,26 @@ export class LiveList extends Component<{ Element: HTMLElement }> {
         display: grid;
         gap: var(--gap-3);
         padding-block-end: var(--padding-3);
+      }
+
+      .title-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--gap-2);
+      }
+
+      .transport {
+        display: flex;
+        gap: var(--gap-2);
+      }
+
+      .button-icon {
+        position: relative;
+        top: calc((1em - 1cap) / 2);
+        inline-size: 1em;
+        block-size: 1em;
       }
 
       h2 {
