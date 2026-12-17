@@ -1,3 +1,4 @@
 patchedDependencies:
   "@svg-jar/plugin@1.2.0": patches/@svg-jar__plugin@1.2.0.patch
   ember-primitives@0.68.1: patches/ember-primitives@0.68.1.patch
+  nvp.ui@0.24.0: patches/nvp.ui@0.24.0.patch

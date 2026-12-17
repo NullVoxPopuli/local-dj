@@ -11,10 +11,19 @@ import { NowPlaying } from "#app/components/now-playing.gts";
 
 /**
  * The saved layout knows each window by its index here, so keep this order.
- * Each new window splits the one before it along its longer side:
- * Preview on the left, Live on the right, and Now Playing under Live.
  */
 const panes = Object.freeze(["preview", "live", "now-playing"] as const);
+
+/**
+ * Now Playing across the top, Preview and Live side by side below it.
+ * The numbers are indexes in `panes`.
+ */
+const defaultLayout = {
+  orientation: "vertical",
+  sizes: [18, 82],
+  first: 2,
+  second: { orientation: "horizontal", sizes: [55, 45], first: 0, second: 1 },
+} as const;
 
 <template>
   {{! Shell keeps the theme class on <body> in step with the ThemeToggle. }}
@@ -30,7 +39,13 @@ const panes = Object.freeze(["preview", "live", "now-playing"] as const);
         </:right>
       </Header>
 
-      <WindowContainer class="windows" @windows={{panes}} @storageKey="local-dj/layout" as |pane|>
+      <WindowContainer
+        class="windows"
+        @windows={{panes}}
+        @storageKey="local-dj/layout"
+        @defaultLayout={{defaultLayout}}
+        as |pane|
+      >
         {{#if (eq pane "preview")}}
           <Window @title="Preview" @decorations={{false}}>
             <Library />
@@ -40,7 +55,7 @@ const panes = Object.freeze(["preview", "live", "now-playing"] as const);
             <LiveList />
           </Window>
         {{else}}
-          <Window @title="Now Playing" @decorations={{false}} @size={{30}}>
+          <Window @title="Now Playing" @decorations={{false}}>
             <NowPlaying />
           </Window>
         {{/if}}
