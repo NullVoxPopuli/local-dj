@@ -1,3 +1,2 @@
 patchedDependencies:
   "@svg-jar/plugin@1.2.0": patches/@svg-jar__plugin@1.2.0.patch
-  nvp.ui@0.26.0: patches/nvp.ui@0.26.0.patch
