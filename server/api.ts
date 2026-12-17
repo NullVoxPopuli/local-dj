@@ -34,6 +34,8 @@ function trackResource(track: Track) {
       artist: track.artist,
       album: track.album,
       duration: track.duration,
+      bpm: track.bpm,
+      year: track.year,
       hasArt: track.hasArt,
     },
   };

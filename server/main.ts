@@ -22,6 +22,17 @@ const { values } = parseArgs({
 
 const library = await Library.open(values.data);
 const decks = await Decks.start(library);
+
+/**
+ * Reads the tags again for songs from an older scan, in the background,
+ * so the app is usable at once and new columns fill in.
+ */
+for (const folder of library.outdatedFolders) {
+  library
+    .scan(folder.id)
+    .catch((error: unknown) => console.error(`Could not scan ${folder.path}.`, error));
+}
+
 const app = createApp(library, decks, {
   distDirectory: join(import.meta.dirname, "..", "dist"),
 });

@@ -102,6 +102,22 @@ const columns: TableColumn<Track>[] = [
   { key: "artist", name: "Artist", sortable: true },
   { key: "album", name: "Album", sortable: true },
   {
+    key: "year",
+    name: "Year",
+    sortable: true,
+    align: "end",
+    nowrap: true,
+    value: ({ row }) => row.data.year ?? "—",
+  },
+  {
+    key: "bpm",
+    name: "BPM",
+    sortable: true,
+    align: "end",
+    nowrap: true,
+    value: ({ row }) => row.data.bpm ?? "—",
+  },
+  {
     key: "duration",
     name: "Time",
     sortable: true,

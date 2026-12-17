@@ -16,8 +16,16 @@ import { writeWav } from "./wav.ts";
 const root = await mkdtemp(join(tmpdir(), "local-dj-acceptance-"));
 const music = join(root, "music");
 
-await writeWav(join(music, "alpha.wav"), { title: "Alpha", artist: "Zed", album: "One" }, 60);
-await writeWav(join(music, "bravo.wav"), { title: "Bravo", artist: "Yan", album: "Two" }, 90);
+await writeWav(
+  join(music, "alpha.wav"),
+  { title: "Alpha", artist: "Zed", album: "One", bpm: 124, year: 2019 },
+  60,
+);
+await writeWav(
+  join(music, "bravo.wav"),
+  { title: "Bravo", artist: "Yan", album: "Two", bpm: 98, year: 2024 },
+  90,
+);
 await writeWav(join(music, "charlie.wav"), { title: "Charlie", artist: "Xu", album: "Three" }, 120);
 
 const library = await Library.open(join(root, "data"));

@@ -18,9 +18,18 @@ export interface Track {
   artist: string;
   album: string;
   duration: number;
+  /**
+   * From the tags. `null` when the file has no such tag.
+   */
+  bpm: number | null;
+  year: number | null;
   hasArt: boolean;
   size: number;
   mtimeMs: number;
+  /**
+   * Which version of `readTrack` read the tags, so a new field is read again from old scans.
+   */
+  tagVersion?: number;
 }
 
 export type EntryStatus = "queued" | "playing" | "played";
@@ -50,7 +59,9 @@ interface SavedState {
 
 export const PAGE_SIZE = 50;
 
-export const SORTABLE = ["title", "artist", "album", "duration"] as const;
+export const SORTABLE = ["title", "artist", "album", "year", "bpm", "duration"] as const;
+
+const TAG_VERSION = 2;
 
 const AUDIO_EXTENSIONS = new Set([
   ".aac",
@@ -117,9 +128,12 @@ async function readTrack(folderId: string, path: string, size: number, mtimeMs: 
     artist: "",
     album: "",
     duration: 0,
+    bpm: null,
+    year: null,
     hasArt: false,
     size,
     mtimeMs,
+    tagVersion: TAG_VERSION,
   };
 
   try {
@@ -129,6 +143,8 @@ async function readTrack(folderId: string, path: string, size: number, mtimeMs: 
     track.artist = common.artist ?? common.albumArtist ?? "";
     track.album = common.album ?? "";
     track.duration = format.duration ?? 0;
+    track.bpm = common.bpm ? Math.round(common.bpm) : null;
+    track.year = common.year ?? null;
     track.hasArt = Boolean(common.picture?.length);
   } catch {
     /**
@@ -175,6 +191,16 @@ function compareBy(sort: string | undefined) {
     for (const { field, direction } of keys) {
       const left = a[field];
       const right = b[field];
+
+      /**
+       * Songs without the tag go last in both directions, so a sort shows real values first.
+       */
+      if (left === null || right === null) {
+        if (left === right) continue;
+
+        return left === null ? 1 : -1;
+      }
+
       const result =
         typeof left === "number" && typeof right === "number"
           ? left - right
@@ -308,7 +334,9 @@ export class Library {
 
       found.add(trackId);
 
-      if (known && known.size === size && known.mtimeMs === mtimeMs) continue;
+      if (known?.tagVersion === TAG_VERSION && known.size === size && known.mtimeMs === mtimeMs) {
+        continue;
+      }
 
       this.#tracks.set(trackId, await readTrack(folder.id, path, size, mtimeMs));
     }
@@ -322,6 +350,19 @@ export class Library {
     await this.#save();
 
     return folder;
+  }
+
+  /**
+   * Folders with tracks that an older version of local-dj read, which miss newer tag fields.
+   */
+  get outdatedFolders() {
+    const ids = new Set<string>();
+
+    for (const track of this.#tracks.values()) {
+      if (track.tagVersion !== TAG_VERSION) ids.add(track.folderId);
+    }
+
+    return this.#state.folders.filter((folder) => ids.has(folder.id));
   }
 
   track(id: string) {

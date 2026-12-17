@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm, unlink } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
@@ -72,15 +72,19 @@ before(async () => {
   root = await mkdtemp(join(tmpdir(), "local-dj-test-"));
   musicFolder = join(root, "music");
 
-  await writeWav(join(musicFolder, "a.wav"), { title: "Alpha", artist: "Zed", album: "One" }, 10);
+  await writeWav(
+    join(musicFolder, "a.wav"),
+    { title: "Alpha", artist: "Zed", album: "One", bpm: 124, year: 2019 },
+    10,
+  );
   await writeWav(
     join(musicFolder, "nested", "b.wav"),
-    { title: "Bravo", artist: "Yan", album: "Two" },
+    { title: "Bravo", artist: "Yan", album: "Two", bpm: 98, year: 2024 },
     20,
   );
   await writeWav(
     join(musicFolder, "c.wav"),
-    { title: "Charlie", artist: "Xu", album: "Three" },
+    { title: "Charlie", artist: "Xu", album: "Three", year: 2001 },
     30,
   );
   await writeWav(join(musicFolder, "untagged song.wav"), {}, 1);
@@ -166,6 +170,61 @@ describe("tracks", () => {
       json.data.map((track) => track.attributes.title),
       ["Charlie", "Bravo", "Alpha", "untagged song"],
     );
+  });
+
+  test("reads BPM and year from the tags", async () => {
+    const { json } = await call<Resource[]>("GET", "/tracks?sort=title");
+
+    assert.deepEqual(
+      json.data.map((track) => [
+        track.attributes.title,
+        track.attributes.bpm,
+        track.attributes.year,
+      ]),
+      [
+        ["Alpha", 124, 2019],
+        ["Bravo", 98, 2024],
+        ["Charlie", null, 2001],
+        ["untagged song", null, null],
+      ],
+    );
+  });
+
+  test("sorts by BPM, with songs without a BPM last in both directions", async () => {
+    const titles = async (sort: string) =>
+      (await call<Resource[]>("GET", `/tracks?sort=${sort},title`)).json.data.map(
+        (track) => track.attributes.title,
+      );
+
+    assert.deepEqual(await titles("bpm"), ["Bravo", "Alpha", "Charlie", "untagged song"]);
+    assert.deepEqual(await titles("-bpm"), ["Alpha", "Bravo", "Charlie", "untagged song"]);
+    assert.deepEqual(await titles("-year"), ["Bravo", "Alpha", "Charlie", "untagged song"]);
+  });
+
+  test("songs from an older scan are read again for the new tag fields", async () => {
+    const oldData = join(root, "old-data");
+    const saved = JSON.parse(await readFile(join(root, "data", "state.json"), "utf8")) as {
+      tracks: Record<string, unknown>[];
+    };
+
+    for (const track of saved.tracks) {
+      delete track.tagVersion;
+      delete track.bpm;
+      delete track.year;
+    }
+
+    await mkdir(oldData, { recursive: true });
+    await writeFile(join(oldData, "state.json"), JSON.stringify(saved));
+
+    const library = await Library.open(oldData);
+    const [folder] = library.outdatedFolders;
+
+    assert.equal(library.outdatedFolders.length, 1);
+
+    await library.scan(folder?.id ?? "");
+
+    assert.equal(library.outdatedFolders.length, 0);
+    assert.equal(library.queryTracks({ q: "alpha" }).tracks[0]?.bpm, 124);
   });
 
   test("filters by words in title, artist and album", async () => {

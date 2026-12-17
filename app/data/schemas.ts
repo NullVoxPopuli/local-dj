@@ -9,6 +9,8 @@ export const TrackSchema = withDefaults({
     { kind: "field", name: "artist" },
     { kind: "field", name: "album" },
     { kind: "field", name: "duration" },
+    { kind: "field", name: "bpm" },
+    { kind: "field", name: "year" },
     { kind: "field", name: "hasArt" },
   ],
 });
@@ -22,6 +24,11 @@ export interface Track {
    * In seconds.
    */
   duration: number;
+  /**
+   * From the tags. `null` when the file has no such tag.
+   */
+  bpm: number | null;
+  year: number | null;
   hasArt: boolean;
   [Type]: "track";
 }

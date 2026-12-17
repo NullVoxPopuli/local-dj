@@ -30,6 +30,13 @@ module("Application | a DJ set", function (hooks) {
     await click("th a[href*='sort=-duration']");
     assert.deepEqual(titles("tbody tr td:nth-child(2)"), ["Xu", "Yan", "Zed"], "longest first");
 
+    await click("th a[href*='sort=bpm']");
+    assert.deepEqual(
+      titles("tbody tr td:nth-child(5)"),
+      ["98", "124", "—"],
+      "lowest BPM first, songs without a BPM last",
+    );
+
     await fillIn("input[type=search]", "bravo");
     assert.deepEqual(titles("tbody tr td:nth-child(2)"), ["Yan"]);
     assert.true(currentURL().includes("q=bravo"), "the search is in the URL");
