@@ -261,6 +261,14 @@ module("Application | a DJ set", function (hooks) {
       .dom("[data-test-source] option:checked")
       .hasText("Warm up", "the playlist stays a source");
 
+    await click("[data-test-toggle-window]");
+    assert.dom("[data-test-playlist]").exists("the window opens again");
+    assert.dom("[data-test-toggle-window]").hasText("Close its window");
+    assert.dom("[data-test-toggle-window]").isFocused("the focus stays on the button");
+
+    await click("[data-test-toggle-window]");
+    assert.dom("[data-test-playlist]").doesNotExist();
+
     await select("[data-test-source]", "");
     assert.deepEqual(
       titles("tbody tr td:nth-child(2)"),

@@ -55,7 +55,7 @@
     "ember-source": "~7.4.2",
     "hono": "^5.0.3",
     "music-metadata": "^13.6.1",
-    "nvp.ui": "^0.25.0",
+    "nvp.ui": "^0.26.0",
     "reactiveweb": "^1.9.4"
   },
   "devDependencies": {

@@ -297,9 +297,11 @@ export class Library extends Component<{ Element: HTMLElement }> {
               {{/each}}
             </select>
             {{#if this.source}}
-              {{#unless this.source.open}}
-                <Button @onClick={{fn this.playlists.setOpen this.source true}}>Open in a window</Button>
-              {{/unless}}
+              {{! One button for both, so the focus stays on it. A new tile does not take the focus. }}
+              <Button
+                @onClick={{fn this.playlists.setOpen this.source (not this.source.open)}}
+                data-test-toggle-window
+              >{{if this.source.open "Close its window" "Open in a window"}}</Button>
               <InlineConfirmButton
                 @onConfirm={{this.forgetSource}}
                 @confirmLabel="Forget"
