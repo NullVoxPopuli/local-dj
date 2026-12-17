@@ -37,7 +37,7 @@ export class Workspace extends Component<{ Element: HTMLDivElement }> {
 
   @cached
   get windows() {
-    return PANES.concat(this.playlists.all.map((playlist) => `${PLAYLIST}${playlist.id}`));
+    return PANES.concat(this.playlists.open.map((playlist) => `${PLAYLIST}${playlist.id}`));
   }
 
   playlistFor = (pane: string): Playlist | undefined =>
@@ -70,8 +70,8 @@ export class Workspace extends Component<{ Element: HTMLDivElement }> {
           {{#if playlist}}
             <Window
               @title={{playlist.name}}
-              @closeLabel="Close the playlist {{playlist.name}}"
-              @onClose={{fn this.playlists.remove playlist}}
+              @closeLabel="Close the window of {{playlist.name}}"
+              @onClose={{fn this.playlists.setOpen playlist false}}
             >
               <PlaylistPreview @playlist={{playlist}} />
             </Window>

@@ -11,9 +11,9 @@ export default class ApplicationRoute extends Route {
   @service declare playlists: PlaylistsService;
 
   /**
-   * The Preview list reads these from the URL, so a reload keeps the search, sort and page.
+   * The Preview list reads these from the URL, so a reload keeps its source, search, sort and page.
    */
-  queryParams = { q: {}, sort: {}, page: {} };
+  queryParams = { q: {}, sort: {}, page: {}, playlist: {} };
 
   async beforeModel() {
     await setupTabster(this);

@@ -1,5 +1,6 @@
 import { cacheKeyFor } from "@warp-drive/core";
-import { withReactiveResponse } from "@warp-drive/core/request";
+import { withReactiveResponse, withResponseType } from "@warp-drive/core/request";
+import { SkipCache } from "@warp-drive/core/types/request";
 
 import type { RequestInfo } from "@warp-drive/core/types/request";
 import type { Playlist } from "#app/data/schemas.ts";
@@ -25,7 +26,43 @@ export function reloadPlaylists() {
 }
 
 /**
- * The server matches the entries of the file to songs in the library.
+ * Opens the file dialog of the computer that runs the server.
+ * The response comes when the user picks a file or closes the dialog.
+ */
+export function openPlaylistDialog() {
+  return withResponseType<{ meta: { path: string | null } }>({
+    url: "/api/playlist-dialog",
+    method: "POST",
+    cacheOptions: { [SkipCache]: true },
+  });
+}
+
+/**
+ * A file on the server, which local-dj reads again each time and forgets when it is gone.
+ */
+export function addPlaylistFile(path: string) {
+  return withReactiveResponse<Playlist>({
+    url: "/api/playlists",
+    method: "POST",
+    op: "createRecord",
+    cacheOptions: { types },
+    body: JSON.stringify({ data: { type: "playlist", attributes: { path } } }),
+  });
+}
+
+export function setPlaylistOpen(playlist: Playlist, open: boolean) {
+  return withReactiveResponse<Playlist>({
+    url: `/api/playlists/${playlist.id}`,
+    method: "PATCH",
+    op: "updateRecord",
+    records: [cacheKeyFor(playlist)],
+    cacheOptions: { types },
+    body: JSON.stringify({ data: { type: "playlist", id: playlist.id, attributes: { open } } }),
+  });
+}
+
+/**
+ * The text of a file from this device. The server matches its entries to songs in the library.
  */
 export function importPlaylist(name: string, content: string) {
   return withReactiveResponse<Playlist>({

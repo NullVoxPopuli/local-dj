@@ -7,6 +7,10 @@ export type TracksQuery = {
   q?: string | undefined;
   sort?: string | undefined;
   page?: string | undefined;
+  /**
+   * A playlist id: only its songs, in its order unless sorted.
+   */
+  playlist?: string | undefined;
 };
 
 export function queryTracks(query: TracksQuery) {

@@ -153,6 +153,8 @@ export const PlaylistSchema = withDefaults({
   type: "playlist",
   fields: [
     { kind: "field", name: "name" },
+    { kind: "field", name: "path" },
+    { kind: "field", name: "open" },
     { kind: "field", name: "missing" },
     {
       kind: "hasMany",
@@ -169,6 +171,14 @@ export const PlaylistSchema = withDefaults({
 export interface Playlist {
   id: string;
   name: string;
+  /**
+   * The file on the server, which local-dj reads again each time. `null` for an uploaded file.
+   */
+  path: string | null;
+  /**
+   * Whether its window is open.
+   */
+  open: boolean;
   /**
    * Entries with no song in the library, as the file names them.
    */

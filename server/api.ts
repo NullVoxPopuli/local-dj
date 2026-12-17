@@ -5,13 +5,13 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 
-import { chooseFolder, NoFolderDialog } from "./folder-dialog.ts";
+import { chooseFolder, choosePlaylistFile, NoFolderDialog } from "./folder-dialog.ts";
 import { type Folder, type Library, LibraryError, type LiveEntry, type Track } from "./library.ts";
 import { waveformOf } from "./waveform.ts";
 
 import type { DeckState } from "./deck.ts";
 import type { Decks } from "./decks.ts";
-import type { Playlist } from "./playlists.ts";
+import type { ResolvedPlaylist } from "./playlists.ts";
 
 const JSON_API = "application/vnd.api+json";
 
@@ -78,27 +78,41 @@ function deckDocument(library: Library, state: DeckState) {
   };
 }
 
-function playlistResource(library: Library, playlist: Playlist) {
+function playlistResource({ playlist, trackIds, missing }: ResolvedPlaylist) {
   return {
     type: "playlist",
     id: playlist.id,
-    attributes: { name: playlist.name, missing: playlist.missing },
+    attributes: {
+      name: playlist.name,
+      path: playlist.path ?? null,
+      open: playlist.open ?? false,
+      missing,
+    },
     relationships: {
-      tracks: {
-        data: library.playlistTracks(playlist).map((track) => ({ type: "track", id: track.id })),
-      },
+      /**
+       * Each song once: a relationship lists records, not playlist positions.
+       */
+      tracks: { data: Array.from(new Set(trackIds), (id) => ({ type: "track", id })) },
     },
   };
 }
 
-function playlistIncluded(library: Library, playlists: Playlist[]) {
+function playlistIncluded(library: Library, playlists: ResolvedPlaylist[]) {
   const tracks = new Map<string, Track>();
 
-  for (const playlist of playlists) {
-    for (const track of library.playlistTracks(playlist)) tracks.set(track.id, track);
+  for (const { trackIds } of playlists) {
+    for (const id of trackIds) {
+      const track = library.findTrack(id);
+
+      if (track) tracks.set(id, track);
+    }
   }
 
   return Array.from(tracks.values(), trackResource);
+}
+
+function playlistDocument(library: Library, playlist: ResolvedPlaylist) {
+  return { data: playlistResource(playlist), included: playlistIncluded(library, [playlist]) };
 }
 
 function entryDocument(library: Library, entry: LiveEntry) {
@@ -166,18 +180,28 @@ export function createApp(
    * Opens a folder dialog on the computer that runs the server, and answers when the user is done.
    * `meta.path` is the chosen folder, or `null` when the user cancels.
    */
-  api.post("/folder-dialog", async (c) => {
-    if (dialogOpen) throw new LibraryError(409, "A folder dialog is already open on the server.");
+  async function showDialog(choose: () => Promise<string | null>) {
+    if (dialogOpen) throw new LibraryError(409, "A file dialog is already open on the server.");
 
     dialogOpen = true;
 
     try {
-      const path = await chooseFolder();
-
-      return c.json({ data: null, meta: { path } }, 200, { "Content-Type": JSON_API });
+      return await choose();
     } finally {
       dialogOpen = false;
     }
+  }
+
+  api.post("/folder-dialog", async (c) => {
+    const path = await showDialog(chooseFolder);
+
+    return c.json({ data: null, meta: { path } }, 200, { "Content-Type": JSON_API });
+  });
+
+  api.post("/playlist-dialog", async (c) => {
+    const path = await showDialog(choosePlaylistFile);
+
+    return c.json({ data: null, meta: { path } }, 200, { "Content-Type": JSON_API });
   });
 
   api.post("/library-folders/:id/scan", async (c) => {
@@ -192,11 +216,16 @@ export function createApp(
     return c.body(null, 204);
   });
 
-  api.get("/tracks", (c) => {
+  /**
+   * `playlist=<id>` shows only that playlist's songs, in its order unless `sort` is given.
+   */
+  api.get("/tracks", async (c) => {
+    const playlistId = c.req.query("playlist");
     const result = library.queryTracks({
       q: c.req.query("q"),
       sort: c.req.query("sort"),
       page: Number(c.req.query("page") ?? 1),
+      trackIds: playlistId ? (await library.playlist(playlistId)).trackIds : undefined,
     });
 
     return c.json(
@@ -252,42 +281,49 @@ export function createApp(
     });
   });
 
-  api.get("/playlists", (c) => {
-    const playlists = library.playlists;
+  api.get("/playlists", async (c) => {
+    const playlists = await library.playlists();
 
     return c.json(
-      {
-        data: playlists.map((playlist) => playlistResource(library, playlist)),
-        included: playlistIncluded(library, playlists),
-      },
+      { data: playlists.map(playlistResource), included: playlistIncluded(library, playlists) },
       200,
       { "Content-Type": JSON_API },
     );
   });
 
   /**
-   * Imports the text of an M3U or M3U8 file. The browser reads the file, so it can come from any device.
+   * `path`: a file on this computer, which local-dj reads again each time.
+   * `name` and `content`: the text of a file that a browser uploaded.
    */
   api.post("/playlists", async (c) => {
     const attributes = (await body(c.req.raw)).attributes ?? {};
+    const { path, name, content } = attributes;
 
-    if (typeof attributes.content !== "string") {
-      throw new LibraryError(422, "A playlist needs the text of an M3U or M3U8 file.");
+    if (typeof path !== "string" && typeof content !== "string") {
+      throw new LibraryError(422, "A playlist needs the path of an M3U file, or its text.");
     }
 
-    const playlist = await library.importPlaylist(
-      typeof attributes.name === "string" ? attributes.name : "",
-      attributes.content,
-    );
+    const playlist = await library.addPlaylist({
+      path: typeof path === "string" ? path : undefined,
+      name: typeof name === "string" ? name : undefined,
+      content: typeof content === "string" ? content : undefined,
+    });
 
-    return c.json(
-      {
-        data: playlistResource(library, playlist),
-        included: playlistIncluded(library, [playlist]),
-      },
-      201,
-      { "Content-Type": JSON_API },
-    );
+    return c.json(playlistDocument(library, playlist), 201, { "Content-Type": JSON_API });
+  });
+
+  /**
+   * `open` shows or hides the playlist's window. A hidden playlist stays known.
+   */
+  api.patch("/playlists/:id", async (c) => {
+    const attributes = (await body(c.req.raw)).attributes ?? {};
+    const id = c.req.param("id");
+
+    if (typeof attributes.open === "boolean") await library.setPlaylistOpen(id, attributes.open);
+
+    return c.json(playlistDocument(library, await library.playlist(id)), 200, {
+      "Content-Type": JSON_API,
+    });
   });
 
   api.delete("/playlists/:id", async (c) => {
@@ -300,15 +336,15 @@ export function createApp(
    * Adds every song of the playlist to the end of the Live list, in playlist order.
    */
   api.post("/playlists/:id/live", async (c) => {
-    const playlist = library.playlist(c.req.param("id"));
+    const playlist = await library.playlist(c.req.param("id"));
 
-    for (const track of library.playlistTracks(playlist)) {
-      await library.addEntry(track.id);
+    for (const id of playlist.trackIds) {
+      await library.addEntry(id);
     }
 
     decks.emit("live");
 
-    return c.json({ data: playlistResource(library, playlist) }, 200, { "Content-Type": JSON_API });
+    return c.json(playlistDocument(library, playlist), 200, { "Content-Type": JSON_API });
   });
 
   api.get("/live-entries", (c) => {

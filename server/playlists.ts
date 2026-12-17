@@ -1,8 +1,27 @@
 import type { Track } from "./library.ts";
 
-export interface Playlist {
+/**
+ * A playlist that the DJ loaded. With a `path`, the file is read again each time,
+ * so edits show up, and the playlist goes away when the file does.
+ * Without one, it came from a browser upload, and `content` keeps the text.
+ */
+export interface StoredPlaylist {
   id: string;
   name: string;
+  path?: string;
+  content?: string;
+  /**
+   * Whether its window is open.
+   */
+  open?: boolean;
+  /**
+   * From before playlists kept their text. Turned into `content` when the library opens.
+   */
+  trackIds?: string[];
+}
+
+export interface ResolvedPlaylist {
+  playlist: StoredPlaylist;
   trackIds: string[];
   /**
    * Entries with no song in the library, as the playlist names them.

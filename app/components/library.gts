@@ -5,6 +5,7 @@ import { service } from "@ember/service";
 import { Request } from "@warp-drive/ember";
 import { qp } from "ember-primitives/qp";
 import { Button } from "nvp.ui/button";
+import { InlineConfirmButton } from "nvp.ui/inline-confirm-button";
 import { Pagination } from "nvp.ui/pagination";
 import { StatusBar } from "nvp.ui/status-bar";
 import { type CellSignature, Table, type TableColumn } from "nvp.ui/table";
@@ -12,10 +13,11 @@ import { getPromiseState } from "reactiveweb/get-promise-state";
 
 import { addToLive } from "#app/builders/live-entries.ts";
 import { queryTracks } from "#app/builders/tracks.ts";
-import { messageOf } from "#app/utils/request-error.ts";
+import { messageOf, statusOf } from "#app/utils/request-error.ts";
 import { formatTime } from "#app/utils/time.ts";
 import AddIcon from "~icons/material-symbols/playlist-add";
 import PlaylistIcon from "~icons/material-symbols/queue-music";
+import UploadIcon from "~icons/material-symbols/upload";
 
 import { OutputPicker } from "./output-picker.gts";
 import { PreviewPlayer } from "./preview-player.gts";
@@ -113,17 +115,52 @@ export class Library extends Component<{ Element: HTMLElement }> {
   }
 
   /**
-   * Each chosen file becomes a playlist window. The input clears, so the same file can load again.
+   * The server has no file dialog, so the upload from this device is the way to load.
    */
-  loadPlaylist = (event: Event) => {
+  get noDialog() {
+    return statusOf(this.load?.error) === 501;
+  }
+
+  /**
+   * The playlist in the URL, when local-dj still knows it.
+   */
+  get source() {
+    return this.playlists.find(
+      this.router.currentRoute?.queryParams["playlist"] as string | undefined,
+    );
+  }
+
+  chooseFile = () => {
+    this.loading = this.playlists.chooseFile();
+  };
+
+  /**
+   * Each chosen file becomes a playlist. The input clears, so the same file can load again.
+   */
+  uploadFiles = (event: Event) => {
     const input = event.target as HTMLInputElement;
     const files = Array.from(input.files ?? []);
 
     input.value = "";
-    this.loading = Promise.all(files.map((file) => this.playlists.importFile(file)));
+    this.loading = Promise.all(files.map((file) => this.playlists.uploadFile(file)));
   };
 
   dismissLoad = () => (this.loading = undefined);
+
+  pickSource = (event: Event) => {
+    const playlist = (event.target as HTMLSelectElement).value;
+
+    void this.router.replaceWith({ queryParams: { playlist, page: "1" } });
+  };
+
+  forgetSource = async () => {
+    const { source } = this;
+
+    if (!source) return;
+
+    await this.playlists.forget(source);
+    await this.router.replaceWith({ queryParams: { playlist: "", page: "1" } });
+  };
 
   search = (event: Event) => {
     const q = (event.target as HTMLInputElement).value;
@@ -136,24 +173,68 @@ export class Library extends Component<{ Element: HTMLElement }> {
       <header class="panel-header">
         <div class="title-row">
           <h2 id="preview-heading">Preview</h2>
-          {{! A label, so the native file picker opens, and the input inside keeps the keyboard focus. }}
-          <label class="nvp__button load" data-state={{if this.load.isLoading "loading"}}>
-            <PlaylistIcon class="button-icon" aria-hidden="true" />
-            <span class="nvp__button__text">Load playlist</span>
-            <input
-              class="file"
-              type="file"
-              accept=".m3u,.m3u8,audio/x-mpegurl,audio/mpegurl"
-              multiple
-              data-test-load-playlist
-              {{on "change" this.loadPlaylist}}
-            />
-          </label>
+          <span class="loaders">
+            <Button
+              @onClick={{this.chooseFile}}
+              @disabled={{if this.load.isLoading "Waiting for the file dialog on the server"}}
+              data-test-choose-playlist
+            >
+              <:start><PlaylistIcon class="button-icon" aria-hidden="true" /></:start>
+              <:default>Load playlist…</:default>
+            </Button>
+            {{! A label, so the device's file picker opens, and the input inside keeps the keyboard focus. }}
+            <label
+              class="nvp__button upload"
+              data-state={{if this.noDialog "suggested"}}
+              title="Load a playlist file from this device"
+            >
+              <UploadIcon class="button-icon" aria-hidden="true" />
+              <span class="nvp__button__text">From this device</span>
+              <input
+                class="file"
+                type="file"
+                accept=".m3u,.m3u8,audio/x-mpegurl,audio/mpegurl"
+                multiple
+                data-test-load-playlist
+                {{on "change" this.uploadFiles}}
+              />
+            </label>
+          </span>
         </div>
-        {{#if this.load.error}}
+        {{#if this.load.isLoading}}
+          <StatusBar @variant="progress">Pick a playlist in the window that opened on the server's
+            screen.</StatusBar>
+        {{else if this.noDialog}}
+          <StatusBar @onDismiss={{this.dismissLoad}}>This computer has no file dialog. Use From this
+            device.</StatusBar>
+        {{else if this.load.error}}
           <StatusBar @variant="error" @onDismiss={{this.dismissLoad}}>
             {{messageOf this.load.error}}
           </StatusBar>
+        {{/if}}
+        {{#if this.playlists.all.length}}
+          <div class="source">
+            <label for="preview-source">Source</label>
+            <select id="preview-source" {{on "change" this.pickSource}} data-test-source>
+              <option value="" selected={{if this.source false true}}>Library</option>
+              {{#each this.playlists.all as |playlist|}}
+                <option value={{playlist.id}} selected={{eq this.source playlist}}>
+                  {{playlist.name}}
+                </option>
+              {{/each}}
+            </select>
+            {{#if this.source}}
+              {{#unless this.source.open}}
+                <Button @onClick={{fn this.playlists.setOpen this.source true}}>Open in a window</Button>
+              {{/unless}}
+              <InlineConfirmButton
+                @onConfirm={{this.forgetSource}}
+                @confirmLabel="Forget"
+                @pendingLabel="Forgetting…"
+                data-test-forget-playlist
+              >Forget playlist</InlineConfirmButton>
+            {{/if}}
+          </div>
         {{/if}}
         <OutputPicker @deck={{this.decks.preview}} @label="Preview output" />
         <PreviewPlayer />
@@ -167,7 +248,9 @@ export class Library extends Component<{ Element: HTMLElement }> {
       </header>
 
       <Request
-        @query={{queryTracks (hash q=(qp "q") sort=(qp "sort") page=(qp "page"))}}
+        @query={{queryTracks
+          (hash q=(qp "q") sort=(qp "sort") page=(qp "page") playlist=this.source.id)
+        }}
         @autorefresh={{true}}
         @autorefreshBehavior="refresh"
       >
@@ -177,7 +260,11 @@ export class Library extends Component<{ Element: HTMLElement }> {
           <div class="list">
             <Table @caption="Songs" @columns={{columns}} @data={{result.data}}>
               <:empty>
-                {{#if (qp "q")}}
+                {{#if this.source}}
+                  No songs of
+                  {{this.source.name}}
+                  are in the library{{if (qp "q") " for this search"}}.
+                {{else if (qp "q")}}
                   No songs match "{{qp "q"}}".
                 {{else}}
                   No songs yet. Add a folder with Library folders at the top.
@@ -219,13 +306,34 @@ export class Library extends Component<{ Element: HTMLElement }> {
         gap: var(--gap-2);
       }
 
-      .load {
+      .loaders {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--gap-2);
+      }
+
+      .upload {
         cursor: pointer;
       }
 
-      .load[data-state="loading"] {
-        opacity: 0.6;
-        pointer-events: none;
+      .upload[data-state="suggested"] {
+        border-color: var(--color-primary);
+      }
+
+      .source {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--gap-2);
+      }
+
+      .source label {
+        font-weight: 600;
+      }
+
+      .source select {
+        flex: 1 1 12rem;
+        min-inline-size: 0;
       }
 
       /**
@@ -238,7 +346,7 @@ export class Library extends Component<{ Element: HTMLElement }> {
         opacity: 0;
       }
 
-      .load:has(.file:focus-visible) {
+      .upload:has(.file:focus-visible) {
         box-shadow: var(--ring-shadow);
       }
 

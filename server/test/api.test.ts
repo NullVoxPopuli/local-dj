@@ -537,6 +537,15 @@ describe("playlists", () => {
       json.included.map((track) => track.attributes.title),
       ["Alpha", "Bravo", "Charlie"],
     );
+
+    const again = await call("POST", "/playlists", {
+      type: "playlist",
+      attributes: { name: "Friday set", content },
+    });
+    const list = await call<Resource[]>("GET", "/playlists");
+
+    assert.equal(again.json.data.id, json.data.id, "the same file again is the same playlist");
+    assert.equal(list.json.data.length, 1);
   });
 
   test("a file with no songs is refused", async () => {
@@ -564,10 +573,73 @@ describe("playlists", () => {
     assert.deepEqual(titles, ["Alpha", "Bravo", "Charlie"]);
   });
 
-  test("a playlist can be removed", async () => {
-    const [playlist] = (await call<Resource[]>("GET", "/playlists")).json.data;
+  test("a playlist file is read again each time, and forgotten when it is gone", async () => {
+    const file = join(root, "warm-up.m3u8");
 
-    assert.equal((await call("DELETE", `/playlists/${playlist?.id}`)).status, 204);
+    await writeFile(file, ["#EXTM3U", join(musicFolder, "c.wav")].join("\n"));
+
+    const { json } = await call("POST", "/playlists", {
+      type: "playlist",
+      attributes: { path: file },
+    });
+    const id = json.data.id;
+
+    assert.equal(json.data.attributes.name, "warm-up");
+    assert.equal(json.data.attributes.path, file);
+    assert.equal(json.data.attributes.open, true);
+
+    const again = await call("POST", "/playlists", {
+      type: "playlist",
+      attributes: { path: file },
+    });
+
+    assert.equal(again.json.data.id, id, "the same file is the same playlist");
+
+    await writeFile(
+      file,
+      ["#EXTM3U", join(musicFolder, "c.wav"), join(musicFolder, "a.wav")].join("\n"),
+    );
+
+    const titles = async () =>
+      (await call<Resource[]>("GET", `/tracks?playlist=${id}`)).json.data.map(
+        (track) => track.attributes.title,
+      );
+
+    assert.deepEqual(await titles(), ["Charlie", "Alpha"], "playlist order, with the edit");
+    assert.deepEqual(
+      (await call<Resource[]>("GET", `/tracks?playlist=${id}&sort=title`)).json.data.map(
+        (track) => track.attributes.title,
+      ),
+      ["Alpha", "Charlie"],
+      "a sort still sorts",
+    );
+
+    await call("PATCH", `/playlists/${id}`, { type: "playlist", attributes: { open: false } });
+    assert.equal(
+      (await call<Resource[]>("GET", "/playlists")).json.data.find((playlist) => playlist.id === id)
+        ?.attributes.open,
+      false,
+      "a closed window keeps the playlist",
+    );
+
+    await unlink(file);
+
+    assert.equal(
+      (await call<Resource[]>("GET", "/playlists")).json.data.some(
+        (playlist) => playlist.id === id,
+      ),
+      false,
+    );
+    assert.equal((await call("GET", `/tracks?playlist=${id}`)).status, 404);
+  });
+
+  test("a playlist can be removed", async () => {
+    const playlists = (await call<Resource[]>("GET", "/playlists")).json.data;
+
+    for (const playlist of playlists) {
+      assert.equal((await call("DELETE", `/playlists/${playlist.id}`)).status, 204);
+    }
+
     assert.equal((await call<Resource[]>("GET", "/playlists")).json.data.length, 0);
   });
 });

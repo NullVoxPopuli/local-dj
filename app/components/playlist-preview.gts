@@ -9,10 +9,12 @@ import { getPromiseState } from "reactiveweb/get-promise-state";
 import { addToLive } from "#app/builders/live-entries.ts";
 import { messageOf } from "#app/utils/request-error.ts";
 import { formatTime } from "#app/utils/time.ts";
+import FilterIcon from "~icons/material-symbols/filter-list";
 import AddIcon from "~icons/material-symbols/playlist-add";
 
 import { PreviewButton } from "./preview-button.gts";
 
+import type RouterService from "@ember/routing/router-service";
 import type { Playlist, Track } from "#app/data/schemas.ts";
 import type DecksService from "#app/services/decks.ts";
 import type PlaylistsService from "#app/services/playlists.ts";
@@ -40,6 +42,7 @@ function totalTime(tracks: Track[]) {
 export class PlaylistPreview extends Component<{ Args: { playlist: Playlist } }> {
   @service declare decks: DecksService;
   @service declare playlists: PlaylistsService;
+  @service declare router: RouterService;
   @service declare store: Store;
 
   @tracked change: Promise<unknown> | undefined;
@@ -58,20 +61,33 @@ export class PlaylistPreview extends Component<{ Args: { playlist: Playlist } }>
 
   dismiss = () => (this.change = undefined);
 
+  /**
+   * The Preview list becomes this playlist, with its search, sort and pages.
+   */
+  showInPreview = () => {
+    void this.router.transitionTo({ queryParams: { playlist: this.args.playlist.id, page: "1" } });
+  };
+
   isLoaded = (track: Track) => this.decks.preview.track?.id === track.id;
 
   <template>
     <section class="playlist" aria-label="Playlist {{@playlist.name}}" data-test-playlist>
       <header class="summary">
         <span>{{songs @playlist.tracks.length}} · {{totalTime @playlist.tracks}}</span>
-        <Button
-          @onClick={{this.addAll}}
-          @disabled={{if this.state.isLoading "Adding the songs"}}
-          data-test-add-all
-        >
-          <:start><AddIcon class="button-icon" aria-hidden="true" /></:start>
-          <:default>Add all to Live</:default>
-        </Button>
+        <span class="summary-actions">
+          <Button @onClick={{this.showInPreview}} data-test-show-in-preview>
+            <:start><FilterIcon class="button-icon" aria-hidden="true" /></:start>
+            <:default>Show in Preview</:default>
+          </Button>
+          <Button
+            @onClick={{this.addAll}}
+            @disabled={{if this.state.isLoading "Adding the songs"}}
+            data-test-add-all
+          >
+            <:start><AddIcon class="button-icon" aria-hidden="true" /></:start>
+            <:default>Add all to Live</:default>
+          </Button>
+        </span>
       </header>
 
       {{#if @playlist.missing.length}}
@@ -116,6 +132,12 @@ export class PlaylistPreview extends Component<{ Args: { playlist: Playlist } }>
       .playlist {
         display: grid;
         gap: var(--gap-3);
+      }
+
+      .summary-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--gap-2);
       }
 
       .summary {

@@ -4,7 +4,7 @@ import { basename, dirname, extname, join, resolve } from "node:path";
 
 import { parseFile } from "music-metadata";
 
-import { matchEntries, parseM3U, type Playlist } from "./playlists.ts";
+import { matchEntries, parseM3U, type ResolvedPlaylist, type StoredPlaylist } from "./playlists.ts";
 
 export interface Folder {
   id: string;
@@ -43,6 +43,10 @@ export interface LiveEntry {
 }
 
 export interface TrackQuery {
+  /**
+   * Only these songs, in this order unless `sort` is given.
+   */
+  trackIds?: string[];
   q?: string;
   sort?: string;
   page?: number;
@@ -57,7 +61,7 @@ interface SavedState {
    * The mpv audio device of each deck.
    */
   outputs?: { preview?: string; live?: string };
-  playlists?: Playlist[];
+  playlists?: StoredPlaylist[];
   nextPlaylistId?: number;
 }
 
@@ -398,15 +402,21 @@ export class Library {
     return common.picture?.[0];
   }
 
-  queryTracks({ q, sort, page = 1 }: TrackQuery) {
+  queryTracks({ q, sort, page = 1, trackIds }: TrackQuery) {
     const words = (q ?? "").toLowerCase().split(/\s+/).filter(Boolean);
-    const matches = Array.from(this.#tracks.values()).filter((track) => {
+    const source = trackIds
+      ? trackIds.map((id) => this.#tracks.get(id)).filter((track): track is Track => Boolean(track))
+      : Array.from(this.#tracks.values());
+    const matches = source.filter((track) => {
       const text = `${track.title} ${track.artist} ${track.album}`.toLowerCase();
 
       return words.every((word) => text.includes(word));
     });
 
-    matches.sort(compareBy(sort));
+    /**
+     * A playlist keeps its own order until the DJ sorts it.
+     */
+    if (!trackIds || sort) matches.sort(compareBy(sort));
 
     const totalPages = Math.max(1, Math.ceil(matches.length / PAGE_SIZE));
     const current = Math.min(Math.max(1, Math.floor(page) || 1), totalPages);
@@ -428,51 +438,137 @@ export class Library {
     await this.#save();
   }
 
-  get playlists() {
-    return this.#state.playlists ?? [];
+  /**
+   * The text of a playlist, or `undefined` when its file is gone.
+   */
+  async #playlistContent(playlist: StoredPlaylist) {
+    if (playlist.path) {
+      try {
+        return await readFile(playlist.path, "utf8");
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+
+        throw error;
+      }
+    }
+
+    if (playlist.content !== undefined) return playlist.content;
+
+    /**
+     * A playlist from before local-dj kept the text: its songs become a playlist of their paths.
+     */
+    return (playlist.trackIds ?? [])
+      .map((id) => this.#tracks.get(id)?.path)
+      .filter(Boolean)
+      .join("\n");
   }
 
-  playlist(id: string) {
-    const playlist = this.playlists.find((candidate) => candidate.id === id);
-
-    if (!playlist) throw new LibraryError(404, `No playlist with id "${id}".`);
-
-    return playlist;
+  #resolve(playlist: StoredPlaylist, content: string): ResolvedPlaylist {
+    return Object.assign(
+      { playlist },
+      matchEntries(parseM3U(content), Array.from(this.#tracks.values())),
+    );
   }
 
   /**
-   * The songs of a playlist that are still in the library, in playlist order.
+   * Every playlist, matched to the library as it is now.
+   * Playlists whose file is gone are forgotten.
    */
-  playlistTracks(playlist: Playlist) {
-    return playlist.trackIds
-      .map((id) => this.#tracks.get(id))
-      .filter((track): track is Track => Boolean(track));
+  async playlists() {
+    const resolved: ResolvedPlaylist[] = [];
+    const kept: StoredPlaylist[] = [];
+
+    for (const playlist of this.#state.playlists ?? []) {
+      const content = await this.#playlistContent(playlist);
+
+      if (content === undefined) continue;
+
+      kept.push(playlist);
+      resolved.push(this.#resolve(playlist, content));
+    }
+
+    if (kept.length !== (this.#state.playlists ?? []).length) {
+      this.#state.playlists = kept;
+      await this.#save();
+    }
+
+    return resolved;
   }
 
-  async importPlaylist(name: string, content: string) {
-    const entries = parseM3U(content);
+  async playlist(id: string) {
+    const found = (await this.playlists()).find((resolved) => resolved.playlist.id === id);
 
-    if (entries.length === 0) {
-      throw new LibraryError(422, "This file has no songs. local-dj reads M3U and M3U8 playlists.");
+    if (!found) throw new LibraryError(404, `No playlist with id "${id}". Its file may be gone.`);
+
+    return found;
+  }
+
+  /**
+   * From a file on this computer (`path`), or from the text of an uploaded file (`content`).
+   * Loading a file again opens the playlist that it already is.
+   */
+  async addPlaylist({ path, name, content }: { path?: string; name?: string; content?: string }) {
+    const absolute = path ? resolve(path) : undefined;
+    /**
+     * The same file again opens the playlist that local-dj knows, so a playlist is listed once.
+     */
+    const known = (this.#state.playlists ?? []).find((playlist) =>
+      absolute
+        ? playlist.path === absolute
+        : playlist.path === undefined && playlist.content === content && playlist.name === name,
+    );
+
+    if (known) {
+      known.open = true;
+      await this.#save();
+
+      return this.playlist(known.id);
     }
 
     const id = String(this.#state.nextPlaylistId ?? 1);
-    const playlist: Playlist = Object.assign(
-      { id, name: name.trim() || `Playlist ${id}` },
-      matchEntries(entries, Array.from(this.#tracks.values())),
-    );
+    const playlist: StoredPlaylist = {
+      id,
+      name:
+        (name ?? (absolute ? basename(absolute).replace(/\.m3u8?$/i, "") : "")).trim() ||
+        `Playlist ${id}`,
+      open: true,
+    };
+
+    if (absolute) {
+      playlist.path = absolute;
+    } else {
+      playlist.content = content ?? "";
+    }
+
+    const text = await this.#playlistContent(playlist);
+
+    if (text === undefined)
+      throw new LibraryError(422, `"${absolute}" is not a file on this computer.`);
+
+    if (parseM3U(text).length === 0) {
+      throw new LibraryError(422, "This file has no songs. local-dj reads M3U and M3U8 playlists.");
+    }
 
     this.#state.nextPlaylistId = Number(id) + 1;
-    this.#state.playlists = this.playlists.concat(playlist);
+    this.#state.playlists = (this.#state.playlists ?? []).concat(playlist);
     await this.#save();
 
-    return playlist;
+    return this.#resolve(playlist, text);
+  }
+
+  async setPlaylistOpen(id: string, open: boolean) {
+    const { playlist } = await this.playlist(id);
+
+    playlist.open = open;
+    await this.#save();
   }
 
   async removePlaylist(id: string) {
-    const playlist = this.playlist(id);
+    const { playlist } = await this.playlist(id);
 
-    this.#state.playlists = this.playlists.filter((candidate) => candidate !== playlist);
+    this.#state.playlists = (this.#state.playlists ?? []).filter(
+      (candidate) => candidate !== playlist,
+    );
     await this.#save();
   }
 

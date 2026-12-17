@@ -2,6 +2,7 @@ import {
   click,
   currentURL,
   fillIn,
+  select,
   triggerEvent,
   triggerKeyEvent,
   visit,
@@ -151,6 +152,12 @@ module("Application | a DJ set", function (hooks) {
   test("a playlist file opens in its own window, next to the library", async function (assert) {
     await visit("/");
 
+    await click("[data-test-choose-playlist]");
+    assert
+      .dom("[data-test-load-playlist]")
+      .exists("with no file dialog on the server, the upload from this device stays");
+    assert.dom(document.body).includesText("This computer has no file dialog");
+
     const before = liveEntries().length;
     const content = [
       "#EXTM3U",
@@ -199,7 +206,37 @@ module("Application | a DJ set", function (hooks) {
       .dom(alphaAgain?.querySelector("[data-test-repeat]") ?? null)
       .hasText(`Repeat of ${firstAlpha + 1} ·`, "a song that is already in the set is marked");
 
-    await click("[aria-label='Close the playlist Warm up']");
-    assert.dom("[data-test-playlist]").doesNotExist("closing the window unloads the playlist");
+    await click("[data-test-show-in-preview]");
+    assert.true(currentURL().includes("playlist="), "the source is in the URL");
+    assert.deepEqual(
+      titles("tbody tr td:nth-child(2)"),
+      ["Yan", "Zed"],
+      "Preview shows the playlist, in its order",
+    );
+
+    await click("[aria-label='Close the window of Warm up']");
+    assert.dom("[data-test-playlist]").doesNotExist("the window closes");
+    assert
+      .dom("[data-test-source] option:checked")
+      .hasText("Warm up", "the playlist stays a source");
+
+    await select("[data-test-source]", "");
+    assert.deepEqual(
+      titles("tbody tr td:nth-child(2)"),
+      ["Xu", "Yan", "Zed"],
+      "back to the library",
+    );
+
+    await select(
+      "[data-test-source]",
+      document.querySelector<HTMLOptionElement>("[data-test-source] option:last-child")?.value ??
+        "",
+    );
+    await click("[data-test-forget-playlist]");
+    await waitUntil(
+      () => document.querySelector("[data-confirm]")?.getAttribute("aria-disabled") !== "true",
+    );
+    await click("[data-confirm]");
+    assert.dom("[data-test-source]").doesNotExist("a forgotten playlist leaves no source to pick");
   });
 });

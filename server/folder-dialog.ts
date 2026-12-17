@@ -7,7 +7,12 @@ import dbus from "dbus-next";
 
 const run = promisify(execFile);
 
-const TITLE = "Choose a music folder";
+type Kind = "folder" | "playlist";
+
+const TITLES: Record<Kind, string> = {
+  folder: "Choose a music folder",
+  playlist: "Choose a playlist",
+};
 
 /**
  * There is no dialog: tests, a server with no desktop, or `LOCAL_DJ_FOLDER_DIALOG=off`.
@@ -20,10 +25,10 @@ interface PortalResponse {
 }
 
 /**
- * The XDG Desktop Portal shows the desktop's own folder dialog (GNOME, KDE, COSMIC, and others),
+ * The XDG Desktop Portal shows the desktop's own file dialog (GNOME, KDE, COSMIC, and others),
  * also for apps outside a sandbox.
  */
-async function portal(): Promise<string | null> {
+async function portal(kind: Kind): Promise<string | null> {
   const bus = dbus.sessionBus() as dbus.MessageBus & { name: string | null };
 
   try {
@@ -78,12 +83,29 @@ async function portal(): Promise<string | null> {
         signature: "ssa{sv}",
         body: [
           "",
-          TITLE,
-          {
-            handle_token: new dbus.Variant("s", token),
-            directory: new dbus.Variant("b", true),
-            modal: new dbus.Variant("b", true),
-          },
+          TITLES[kind],
+          kind === "folder"
+            ? {
+                handle_token: new dbus.Variant("s", token),
+                directory: new dbus.Variant("b", true),
+                modal: new dbus.Variant("b", true),
+              }
+            : {
+                handle_token: new dbus.Variant("s", token),
+                modal: new dbus.Variant("b", true),
+                /**
+                 * One filter: a name and its patterns, where 0 means a glob pattern.
+                 */
+                filters: new dbus.Variant("a(sa(us))", [
+                  [
+                    "Playlists",
+                    [
+                      [0, "*.m3u"],
+                      [0, "*.m3u8"],
+                    ],
+                  ],
+                ]),
+              },
         ],
       }),
     );
@@ -116,28 +138,44 @@ async function tool(command: string, args: string[]) {
 }
 
 /**
- * Shows a folder dialog on the computer that runs the server, and waits for the user.
+ * Shows a dialog on the computer that runs the server, and waits for the user.
  * Returns the absolute path, or `null` when the user cancels.
  */
-export async function chooseFolder(): Promise<string | null> {
+async function choose(kind: Kind): Promise<string | null> {
+  const title = TITLES[kind];
+
   if (process.env.LOCAL_DJ_FOLDER_DIALOG === "off") {
-    throw new NoFolderDialog("The folder dialog is off.");
+    throw new NoFolderDialog("The file dialog is off.");
   }
 
   if (process.platform === "darwin") {
-    return tool("osascript", ["-e", `POSIX path of (choose folder with prompt "${TITLE}")`]);
+    return tool("osascript", [
+      "-e",
+      kind === "folder"
+        ? `POSIX path of (choose folder with prompt "${title}")`
+        : `POSIX path of (choose file with prompt "${title}")`,
+    ]);
   }
 
   if (process.platform === "win32") {
+    const dialog =
+      kind === "folder"
+        ? [
+            "$dialog = New-Object System.Windows.Forms.FolderBrowserDialog",
+            `$dialog.Description = '${title}'`,
+            "if ($dialog.ShowDialog() -eq 'OK') { $dialog.SelectedPath } else { exit 1 }",
+          ]
+        : [
+            "$dialog = New-Object System.Windows.Forms.OpenFileDialog",
+            `$dialog.Title = '${title}'`,
+            "$dialog.Filter = 'Playlists|*.m3u;*.m3u8'",
+            "if ($dialog.ShowDialog() -eq 'OK') { $dialog.FileName } else { exit 1 }",
+          ];
+
     return tool("powershell.exe", [
       "-NoProfile",
       "-Command",
-      [
-        "Add-Type -AssemblyName System.Windows.Forms",
-        "$dialog = New-Object System.Windows.Forms.FolderBrowserDialog",
-        `$dialog.Description = '${TITLE}'`,
-        "if ($dialog.ShowDialog() -eq 'OK') { $dialog.SelectedPath } else { exit 1 }",
-      ].join("; "),
+      ["Add-Type -AssemblyName System.Windows.Forms"].concat(dialog).join("; "),
     ]);
   }
 
@@ -146,7 +184,7 @@ export async function chooseFolder(): Promise<string | null> {
   }
 
   try {
-    return await portal();
+    return await portal(kind);
   } catch (error) {
     if (error instanceof NoFolderDialog) throw error;
 
@@ -154,11 +192,25 @@ export async function chooseFolder(): Promise<string | null> {
      * Desktops without the portal often have one of these.
      */
     try {
-      return await tool("zenity", ["--file-selection", "--directory", `--title=${TITLE}`]);
+      return await tool(
+        "zenity",
+        kind === "folder"
+          ? ["--file-selection", "--directory", `--title=${title}`]
+          : ["--file-selection", "--file-filter=Playlists | *.m3u *.m3u8", `--title=${title}`],
+      );
     } catch (zenityError) {
       if (!(zenityError instanceof NoFolderDialog)) throw zenityError;
 
-      return tool("kdialog", ["--getexistingdirectory", ".", "--title", TITLE]);
+      return tool(
+        "kdialog",
+        kind === "folder"
+          ? ["--getexistingdirectory", ".", "--title", title]
+          : ["--getopenfilename", ".", "*.m3u *.m3u8|Playlists", "--title", title],
+      );
     }
   }
 }
+
+export const chooseFolder = () => choose("folder");
+
+export const choosePlaylistFile = () => choose("playlist");
