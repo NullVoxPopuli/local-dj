@@ -1,36 +1,42 @@
 # local-dj
 
-An Ember application created with `ember.nvp`.
+Preview and play local music for an event.
 
-## Getting Started
+- Preview (left): every song in your library folders. Listen on one output device, for example headphones.
+- Live (right): the set list for the room, on its own output device. The playing song and the songs that played before it stay in place.
+- Now Playing (top): the Live song, with album art, time and position.
 
-### Prerequisites
-
-- Node.js >= 24
-- pnpm
-
-### Installation
+## Use it
 
 ```sh
 pnpm install
-```
-
-### Development
-
-To start the local development server:
-
-```sh
-pnpm dev
-```
-
-### Production build
-
-To build the app, then serve the build on `$PORT` (default 4200):
-
-```sh
 pnpm build
-pnpm preview
+pnpm serve
 ```
+
+Open http://localhost:4300, then add a folder with **Library folders**.
+
+local-dj keeps its data in `~/.local/share/local-dj/state.json`.
+Set `LOCAL_DJ_DATA` to use another folder, and `PORT` for another port.
+
+Chrome and Edge can play to a device other than the system default.
+Firefox and Safari always use the system default.
+
+## Development
+
+```sh
+pnpm start
+```
+
+This runs the API server (`server/`, port 4300) and the Vite dev server.
+Vite sends `/api` requests to the API server.
+
+```sh
+pnpm test
+```
+
+This runs the server tests (`node --test`), then the browser tests.
+The browser tests start a real API server with generated songs (`server/test/acceptance-server.ts`).
 
 ## Features & Tooling
 

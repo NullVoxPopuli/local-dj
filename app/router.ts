@@ -1,7 +1,13 @@
 import EmbroiderRouter from "@embroider/router";
 
+import { properLinks } from "ember-primitives/proper-links";
+
 import config from "#config";
 
+/**
+ * Sort headers and page links are plain anchors, so the router must handle their clicks.
+ */
+@properLinks
 export default class Router extends EmbroiderRouter {
   location = config.locationType;
   rootURL = config.rootURL;

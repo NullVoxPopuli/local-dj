@@ -1,0 +1,11 @@
+@import "nvp.ui/variables.css";
+@import "nvp.ui/focus.css";
+
+body {
+  margin: 0;
+  font-family: var(--font);
+}
+
+svg {
+  flex-shrink: 0;
+}

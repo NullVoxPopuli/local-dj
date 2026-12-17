@@ -1,0 +1,73 @@
+import { withDefaults } from "@warp-drive/core/reactive";
+
+import type { Type } from "@warp-drive/core/types/symbols";
+
+export const TrackSchema = withDefaults({
+  type: "track",
+  fields: [
+    { kind: "field", name: "title" },
+    { kind: "field", name: "artist" },
+    { kind: "field", name: "album" },
+    { kind: "field", name: "duration" },
+    { kind: "field", name: "hasArt" },
+  ],
+});
+
+export interface Track {
+  id: string;
+  title: string;
+  artist: string;
+  album: string;
+  /**
+   * In seconds.
+   */
+  duration: number;
+  hasArt: boolean;
+  [Type]: "track";
+}
+
+export const LiveEntrySchema = withDefaults({
+  type: "live-entry",
+  fields: [
+    { kind: "field", name: "position" },
+    { kind: "field", name: "status" },
+    {
+      kind: "belongsTo",
+      name: "track",
+      type: "track",
+      options: { async: false, inverse: null, linksMode: true },
+    },
+  ],
+});
+
+/**
+ * - queued: waits to play, and can move or be removed
+ * - playing: the song in Now Playing
+ * - played: done, and stays in place as the history of the set
+ */
+export type LiveEntryStatus = "queued" | "playing" | "played";
+
+export interface LiveEntry {
+  id: string;
+  position: number;
+  status: LiveEntryStatus;
+  track: Track;
+  [Type]: "live-entry";
+}
+
+export const LibraryFolderSchema = withDefaults({
+  type: "library-folder",
+  fields: [
+    { kind: "field", name: "path" },
+    { kind: "field", name: "trackCount" },
+    { kind: "field", name: "scannedAt" },
+  ],
+});
+
+export interface LibraryFolder {
+  id: string;
+  path: string;
+  trackCount: number;
+  scannedAt: string | null;
+  [Type]: "library-folder";
+}

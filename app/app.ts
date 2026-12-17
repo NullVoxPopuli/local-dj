@@ -9,6 +9,8 @@
  * - https://ember-primitives.pages.dev/6-utils/createService.md
  *   - https://ember-primitives.pages.dev/6-utils/createAsyncService.md
  */
+import "@warp-drive/ember/install";
+
 import Application from "@ember/application";
 import setupInspector from "@embroider/legacy-inspector-support/ember-source-4.12";
 

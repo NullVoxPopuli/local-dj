@@ -1,0 +1,68 @@
+import { click, currentURL, fillIn, visit } from "@ember/test-helpers";
+import { module, test } from "qunit";
+import { setupApplicationTest } from "ember-qunit";
+
+function titles(selector: string) {
+  return Array.from(document.querySelectorAll(selector), (element) =>
+    element.textContent?.trim().replace(/\s+/g, " "),
+  );
+}
+
+function liveEntries() {
+  return Array.from(document.querySelectorAll<HTMLElement>("[data-test-live-entry]"), (entry) => {
+    const title = entry.querySelector("[data-test-live-title]")?.textContent?.trim();
+
+    return `${title}:${entry.dataset.status}`;
+  });
+}
+
+module("Application | a DJ set", function (hooks) {
+  setupApplicationTest(hooks);
+
+  test("the library lists every song, and searches and sorts on the server", async function (assert) {
+    await visit("/");
+
+    assert.deepEqual(titles("tbody tr td:nth-child(2)"), ["Xu", "Yan", "Zed"], "sorted by artist");
+
+    await click("th a[href*='sort=duration']");
+    assert.deepEqual(titles("tbody tr td:nth-child(2)"), ["Zed", "Yan", "Xu"], "shortest first");
+
+    await click("th a[href*='sort=-duration']");
+    assert.deepEqual(titles("tbody tr td:nth-child(2)"), ["Xu", "Yan", "Zed"], "longest first");
+
+    await fillIn("input[type=search]", "bravo");
+    assert.deepEqual(titles("tbody tr td:nth-child(2)"), ["Yan"]);
+    assert.true(currentURL().includes("q=bravo"), "the search is in the URL");
+  });
+
+  test("songs that played and the playing song stay in place", async function (assert) {
+    await visit("/");
+
+    await click("[aria-label='Add Alpha to Live']");
+    await click("[aria-label='Add Bravo to Live']");
+    await click("[aria-label='Add Charlie to Live']");
+    assert.deepEqual(liveEntries(), ["Alpha:queued", "Bravo:queued", "Charlie:queued"]);
+
+    await click("[data-test-play-pause]");
+    assert.dom("[data-test-now-playing-title]").hasText("Alpha");
+    assert.deepEqual(liveEntries(), ["Alpha:playing", "Bravo:queued", "Charlie:queued"]);
+    assert.dom("[aria-label='Move Alpha up']").doesNotExist("the playing song has no move buttons");
+    assert
+      .dom("[aria-label='Remove Alpha from Live']")
+      .doesNotExist("the playing song cannot be removed");
+    assert
+      .dom("[aria-label='Move Bravo up']")
+      .hasAttribute("aria-disabled", "", "the first queued song cannot go above the playing song");
+
+    await click("[aria-label='Move Charlie up']");
+    assert.deepEqual(liveEntries(), ["Alpha:playing", "Charlie:queued", "Bravo:queued"]);
+
+    await click("[aria-label='Next song']");
+    assert.dom("[data-test-now-playing-title]").hasText("Charlie");
+    assert.deepEqual(liveEntries(), ["Alpha:played", "Charlie:playing", "Bravo:queued"]);
+    assert.dom("[aria-label='Move Alpha down']").doesNotExist("a song that played cannot move");
+
+    await click("[aria-label='Remove Bravo from Live']");
+    assert.deepEqual(liveEntries(), ["Alpha:played", "Charlie:playing"]);
+  });
+});

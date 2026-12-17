@@ -1,0 +1,277 @@
+import assert from "node:assert/strict";
+import { mkdtemp, rm, unlink } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, before, describe, test } from "node:test";
+
+import { createApp } from "../api.ts";
+import { Library } from "../library.ts";
+import { writeWav } from "./wav.ts";
+
+interface Resource {
+  id: string;
+  type: string;
+  attributes: Record<string, unknown>;
+}
+
+let root: string;
+let musicFolder: string;
+let app: ReturnType<typeof createApp>;
+
+interface Doc<Data> {
+  data: Data;
+  included: Resource[];
+  meta: Record<string, unknown>;
+  errors: { detail: string }[];
+}
+
+async function call<Data = Resource>(method: string, path: string, data?: unknown) {
+  const response = await app.request(`/api${path}`, {
+    method,
+    headers: { "Content-Type": "application/vnd.api+json" },
+    body: data === undefined ? undefined : JSON.stringify({ data }),
+  });
+  const text = await response.text();
+
+  return { status: response.status, json: (text ? JSON.parse(text) : {}) as Doc<Data> };
+}
+
+async function liveOrder() {
+  const { json } = await call<Resource[]>("GET", "/live-entries");
+
+  return json.data.map((entry) => `${entry.id}:${String(entry.attributes.status)}`);
+}
+
+before(async () => {
+  root = await mkdtemp(join(tmpdir(), "local-dj-test-"));
+  musicFolder = join(root, "music");
+
+  await writeWav(join(musicFolder, "a.wav"), { title: "Alpha", artist: "Zed", album: "One" }, 1);
+  await writeWav(
+    join(musicFolder, "nested", "b.wav"),
+    { title: "Bravo", artist: "Yan", album: "Two" },
+    2,
+  );
+  await writeWav(join(musicFolder, "c.wav"), { title: "Charlie", artist: "Xu", album: "Three" }, 3);
+  await writeWav(join(musicFolder, "untagged song.wav"), {}, 1);
+
+  app = createApp(await Library.open(join(root, "data")));
+});
+
+after(() => rm(root, { recursive: true, force: true }));
+
+describe("library folders", () => {
+  test("adding a folder scans it, also in subfolders", async () => {
+    const { status, json } = await call("POST", "/library-folders", {
+      type: "library-folder",
+      attributes: { path: musicFolder },
+    });
+
+    assert.equal(status, 201);
+    assert.equal(json.data.attributes.path, musicFolder);
+    assert.equal(json.data.attributes.trackCount, 4);
+  });
+
+  test("a path that is not a folder is refused", async () => {
+    const { status, json } = await call("POST", "/library-folders", {
+      type: "library-folder",
+      attributes: { path: join(root, "missing") },
+    });
+
+    assert.equal(status, 422);
+    assert.match(json.errors[0]?.detail ?? "", /is not a folder/);
+  });
+
+  test("the same folder cannot be added twice", async () => {
+    const { status } = await call("POST", "/library-folders", {
+      type: "library-folder",
+      attributes: { path: musicFolder },
+    });
+
+    assert.equal(status, 409);
+  });
+});
+
+describe("tracks", () => {
+  test("reads tags, and uses the file name when there are none", async () => {
+    const { json } = await call<Resource[]>("GET", "/tracks?sort=title");
+    const tracks = json.data;
+
+    assert.deepEqual(
+      tracks.map((track) => [
+        track.attributes.title,
+        track.attributes.artist,
+        track.attributes.album,
+      ]),
+      [
+        ["Alpha", "Zed", "One"],
+        ["Bravo", "Yan", "Two"],
+        ["Charlie", "Xu", "Three"],
+        ["untagged song", "", ""],
+      ],
+    );
+    assert.equal(Math.round(tracks[1]?.attributes.duration as number), 2);
+    assert.deepEqual(json.meta, { total: 4, totalPages: 1, page: 1 });
+  });
+
+  test("sorts by several fields, descending with a minus", async () => {
+    const { json } = await call<Resource[]>("GET", "/tracks?sort=-duration,title");
+
+    assert.deepEqual(
+      json.data.map((track) => track.attributes.title),
+      ["Charlie", "Bravo", "Alpha", "untagged song"],
+    );
+  });
+
+  test("filters by words in title, artist and album", async () => {
+    const { json } = await call<Resource[]>("GET", "/tracks?q=two%20yan");
+
+    assert.deepEqual(
+      json.data.map((track) => track.attributes.title),
+      ["Bravo"],
+    );
+  });
+
+  test("refuses an unknown sort field", async () => {
+    const { status } = await call<Resource[]>("GET", "/tracks?sort=path");
+
+    assert.equal(status, 422);
+  });
+
+  test("streams audio with Range support", async () => {
+    const { json } = await call<Resource[]>("GET", "/tracks?q=alpha");
+    const id = json.data[0]?.id;
+    const response = await app.request(`/api/tracks/${id}/audio`, {
+      headers: { Range: "bytes=0-3" },
+    });
+
+    assert.equal(response.status, 206);
+    assert.equal(response.headers.get("content-type"), "audio/wav");
+    assert.match(response.headers.get("content-range") ?? "", /^bytes 0-3\/\d+$/);
+    assert.equal(Buffer.from(await response.arrayBuffer()).toString("ascii"), "RIFF");
+  });
+
+  test("a second scan drops removed files", async () => {
+    const folders = (await call<Resource[]>("GET", "/library-folders")).json.data;
+
+    await unlink(join(musicFolder, "untagged song.wav"));
+
+    const { json } = await call("POST", `/library-folders/${folders[0]?.id}/scan`);
+
+    assert.equal(json.data.attributes.trackCount, 3);
+  });
+});
+
+describe("live entries", () => {
+  let ids: Record<"Alpha" | "Bravo" | "Charlie", string>;
+
+  before(async () => {
+    const tracks = (await call<Resource[]>("GET", "/tracks?sort=title")).json.data;
+
+    ids = { Alpha: "", Bravo: "", Charlie: "" };
+
+    for (const track of tracks) {
+      const { json } = await call("POST", "/live-entries", {
+        type: "live-entry",
+        relationships: { track: { data: { type: "track", id: track.id } } },
+      });
+
+      ids[track.attributes.title as keyof typeof ids] = json.data.id;
+    }
+  });
+
+  test("entries include their track", async () => {
+    const { json } = await call<Resource[]>("GET", "/live-entries");
+
+    assert.equal(json.data.length, 3);
+    assert.deepEqual(json.included.map((track) => track.attributes.title).sort(), [
+      "Alpha",
+      "Bravo",
+      "Charlie",
+    ]);
+  });
+
+  test("playing a song moves it to the top, and it can no longer move", async () => {
+    const charlie = ids.Charlie;
+
+    await call("PATCH", `/live-entries/${charlie}`, {
+      type: "live-entry",
+      attributes: { status: "playing" },
+    });
+
+    assert.deepEqual(await liveOrder(), [
+      `${charlie}:playing`,
+      `${ids.Alpha}:queued`,
+      `${ids.Bravo}:queued`,
+    ]);
+
+    const move = await call("PATCH", `/live-entries/${charlie}`, {
+      type: "live-entry",
+      attributes: { position: 2 },
+    });
+
+    assert.equal(move.status, 422);
+
+    const remove = await call("DELETE", `/live-entries/${charlie}`);
+
+    assert.equal(remove.status, 422);
+  });
+
+  test("queued songs cannot move above the playing song", async () => {
+    const { status } = await call("PATCH", `/live-entries/${ids.Bravo}`, {
+      type: "live-entry",
+      attributes: { position: 0 },
+    });
+
+    assert.equal(status, 422);
+
+    await call("PATCH", `/live-entries/${ids.Bravo}`, {
+      type: "live-entry",
+      attributes: { position: 1 },
+    });
+
+    assert.deepEqual(await liveOrder(), [
+      `${ids.Charlie}:playing`,
+      `${ids.Bravo}:queued`,
+      `${ids.Alpha}:queued`,
+    ]);
+  });
+
+  test("the next song marks the one before it as played", async () => {
+    await call("PATCH", `/live-entries/${ids.Alpha}`, {
+      type: "live-entry",
+      attributes: { status: "playing" },
+    });
+
+    assert.deepEqual(await liveOrder(), [
+      `${ids.Charlie}:played`,
+      `${ids.Alpha}:playing`,
+      `${ids.Bravo}:queued`,
+    ]);
+
+    const replay = await call("PATCH", `/live-entries/${ids.Charlie}`, {
+      type: "live-entry",
+      attributes: { status: "playing" },
+    });
+
+    assert.equal(replay.status, 422);
+  });
+
+  test("a queued song can be removed", async () => {
+    const { status } = await call("DELETE", `/live-entries/${ids.Bravo}`);
+
+    assert.equal(status, 204);
+    assert.deepEqual(await liveOrder(), [`${ids.Charlie}:played`, `${ids.Alpha}:playing`]);
+  });
+
+  test("the list is saved", async () => {
+    const reopened = createApp(await Library.open(join(root, "data")));
+    const response = await reopened.request("/api/live-entries");
+    const json = (await response.json()) as { data: Resource[] };
+
+    assert.deepEqual(
+      json.data.map((entry) => entry.attributes.status),
+      ["played", "playing"],
+    );
+  });
+});
