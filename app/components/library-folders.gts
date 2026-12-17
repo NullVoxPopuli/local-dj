@@ -19,8 +19,10 @@ import {
 } from "#app/builders/library-folders.ts";
 import { messageOf, statusOf } from "#app/utils/request-error.ts";
 import AddFolderIcon from "~icons/material-symbols/create-new-folder-outline";
+import DeleteIcon from "~icons/material-symbols/delete-outline";
 import FolderIcon from "~icons/material-symbols/folder-outline";
 import LibraryIcon from "~icons/material-symbols/library-music-outline";
+import ScanIcon from "~icons/material-symbols/refresh";
 
 import type { LibraryFolder } from "#app/data/schemas.ts";
 import type Store from "#app/services/store.ts";
@@ -49,30 +51,32 @@ class FolderRow extends Component<{ Args: { folder: LibraryFolder } }> {
   <template>
     <li class="folder">
       <FolderIcon class="icon" aria-hidden="true" />
-      <span class="path">{{@folder.path}}</span>
-      <span class="details">
-        {{#if this.state.isLoading}}
-          <Spinner @size="small" aria-hidden="true" />
-          Scanning…
-        {{else}}
-          {{@folder.trackCount}}
-          songs · scanned
-          {{scannedAt @folder}}
-        {{/if}}
+      <span class="text">
+        <span class="path">{{@folder.path}}</span>
+        <span class="details">
+          {{#if this.state.isLoading}}
+            <Spinner @size="small" aria-hidden="true" />
+            Scanning…
+          {{else}}
+            {{@folder.trackCount}}
+            songs · scanned
+            {{scannedAt @folder}}
+          {{/if}}
+        </span>
       </span>
       <span class="actions">
         <Button
-          @variant="bare"
+          @tooltip="Scan again"
           @onClick={{this.rescan}}
           @disabled={{if this.state.isLoading "Scanning now"}}
           aria-label="Scan {{@folder.path}} again"
-        >Scan again</Button>
+        ><ScanIcon class="button-icon" aria-hidden="true" /></Button>
         <InlineConfirmButton
           @onConfirm={{this.remove}}
+          @label="Remove {{@folder.path}}"
           @confirmLabel="Remove"
           @pendingLabel="Removing…"
-          aria-label="Remove {{@folder.path}}"
-        >Remove</InlineConfirmButton>
+        ><DeleteIcon class="button-icon" aria-hidden="true" /></InlineConfirmButton>
       </span>
       {{#if this.state.error}}
         <p class="error" role="alert">{{messageOf this.state.error}}</p>
@@ -83,32 +87,33 @@ class FolderRow extends Component<{ Args: { folder: LibraryFolder } }> {
       .folder {
         display: grid;
         grid-template-columns: auto minmax(0, 1fr) auto;
-        grid-template-areas:
-          "icon path actions"
-          "icon details actions"
-          "error error error";
         align-items: center;
-        gap: 0 var(--gap-3);
+        gap: var(--gap-2) var(--gap-3);
         padding: var(--padding-2) var(--padding-3);
+        border: var(--border-width) var(--border-style)
+          color-mix(in oklab, var(--color-page-background), var(--color-text) 15%);
         border-radius: var(--radius);
-        background: color-mix(in oklab, var(--color-page-background), var(--color-text) 5%);
       }
 
       .icon {
-        grid-area: icon;
         font-size: 1.5rem;
         opacity: 0.8;
       }
 
+      .text {
+        display: grid;
+        gap: var(--gap-1);
+        min-inline-size: 0;
+      }
+
       .path {
-        grid-area: path;
         font-family: ui-monospace, monospace;
         font-size: 0.875rem;
+        line-height: 1.4;
         overflow-wrap: anywhere;
       }
 
       .details {
-        grid-area: details;
         display: flex;
         align-items: center;
         gap: var(--gap-2);
@@ -117,15 +122,21 @@ class FolderRow extends Component<{ Args: { folder: LibraryFolder } }> {
       }
 
       .actions {
-        grid-area: actions;
         display: flex;
         align-items: center;
-        gap: var(--gap-1);
+        gap: var(--gap-2);
+      }
+
+      .button-icon {
+        position: relative;
+        top: calc((1em - 1cap) / 2);
+        inline-size: 1em;
+        block-size: 1em;
       }
 
       .error {
-        grid-area: error;
-        margin: var(--gap-2) 0 0;
+        grid-column: 1 / -1;
+        margin: 0;
         color: var(--color-danger-text);
       }
     </style>
@@ -225,7 +236,7 @@ export class LibraryFolders extends Component {
           </Request>
 
           <div class="status" aria-live="polite">
-            {{#if this.choice.isLoading}}
+            {{~#if this.choice.isLoading}}
               <Spinner @size="small" aria-hidden="true" />
               Pick a folder in the window that opened on the server's screen.
             {{else if this.scan.isLoading}}
@@ -237,7 +248,7 @@ export class LibraryFolders extends Component {
               This computer has no folder dialog. Type the path below.
             {{else if this.choice.error}}
               <span class="error" role="alert">{{messageOf this.choice.error}}</span>
-            {{/if}}
+            {{/if~}}
           </div>
 
           <details class="type-path" open={{this.noDialog}}>
@@ -267,7 +278,7 @@ export class LibraryFolders extends Component {
             @onClick={{this.choose}}
             @disabled={{if this.isBusy "Wait for the folder that is being added"}}
           >
-            <:start><AddFolderIcon aria-hidden="true" /></:start>
+            <:start><AddFolderIcon class="open-icon" aria-hidden="true" /></:start>
             <:default>Add a folder…</:default>
           </Button>
         </:footer>
@@ -340,6 +351,15 @@ export class LibraryFolders extends Component {
         opacity: 0.8;
       }
 
+      /**
+       * The live region stays on the page, so screen readers hear new messages,
+       * but it takes no space while it is empty.
+       */
+      .status:empty {
+        margin: 0;
+        min-block-size: 0;
+      }
+
       .status {
         display: flex;
         align-items: center;
@@ -351,6 +371,13 @@ export class LibraryFolders extends Component {
 
       .error {
         color: var(--color-danger-text);
+      }
+
+      /**
+       * The margin collapses with the status line above it when that line shows.
+       */
+      .type-path {
+        margin-block-start: var(--padding-3);
       }
 
       .type-path summary {
