@@ -9,7 +9,7 @@ patchedDependencies:
     hash: 933aff5308500cc796bad784cce55177bd5fb85fb0e42a4545d10340d5675474
     path: patches/@svg-jar__plugin@1.2.0.patch
   nvp.ui@0.25.0:
-    hash: c6744c4cad3e6da57ef6cb2b7b84d97ea75e4ceae997dfecd3436b55d111baa2
+    hash: 0528ae22d5f18b9f359481f5dad5ccb4b818ab4d9d3de8ab89ef08ba8365d343
     path: patches/nvp.ui@0.25.0.patch
 
 importers:
@@ -66,7 +66,7 @@ importers:
         version: 13.6.1
       nvp.ui:
         specifier: ^0.25.0
-        version: 0.25.0(patch_hash=c6744c4cad3e6da57ef6cb2b7b84d97ea75e4ceae997dfecd3436b55d111baa2)(@babel/core@8.1.8)(@svg-jar/plugin@1.2.0(patch_hash=933aff5308500cc796bad784cce55177bd5fb85fb0e42a4545d10340d5675474)(@glint/template@1.11.2)(ember-source@7.4.2(@glimmer/component@2.2.1))(rolldown@1.5.1)(vite@8.4.4(@types/node@26.6.12)(terser@5.51.4)))(ember-source@7.4.2(@glimmer/component@2.2.1))
+        version: 0.25.0(patch_hash=0528ae22d5f18b9f359481f5dad5ccb4b818ab4d9d3de8ab89ef08ba8365d343)(@babel/core@8.1.8)(@svg-jar/plugin@1.2.0(patch_hash=933aff5308500cc796bad784cce55177bd5fb85fb0e42a4545d10340d5675474)(@glint/template@1.11.2)(ember-source@7.4.2(@glimmer/component@2.2.1))(rolldown@1.5.1)(vite@8.4.4(@types/node@26.6.12)(terser@5.51.4)))(ember-source@7.4.2(@glimmer/component@2.2.1))
       reactiveweb:
         specifier: ^1.9.4
         version: 1.9.4(@babel/core@8.1.8)(@ember/test-waiters@4.1.2)(@glimmer/component@2.2.1)(@glint/template@1.11.2)
@@ -11636,7 +11636,7 @@ snapshots:
   number-is-nan@1.0.1:
     optional: true
 
-  nvp.ui@0.25.0(patch_hash=c6744c4cad3e6da57ef6cb2b7b84d97ea75e4ceae997dfecd3436b55d111baa2)(@babel/core@8.1.8)(@svg-jar/plugin@1.2.0(patch_hash=933aff5308500cc796bad784cce55177bd5fb85fb0e42a4545d10340d5675474)(@glint/template@1.11.2)(ember-source@7.4.2(@glimmer/component@2.2.1))(rolldown@1.5.1)(vite@8.4.4(@types/node@26.6.12)(terser@5.51.4)))(ember-source@7.4.2(@glimmer/component@2.2.1)):
+  nvp.ui@0.25.0(patch_hash=0528ae22d5f18b9f359481f5dad5ccb4b818ab4d9d3de8ab89ef08ba8365d343)(@babel/core@8.1.8)(@svg-jar/plugin@1.2.0(patch_hash=933aff5308500cc796bad784cce55177bd5fb85fb0e42a4545d10340d5675474)(@glint/template@1.11.2)(ember-source@7.4.2(@glimmer/component@2.2.1))(rolldown@1.5.1)(vite@8.4.4(@types/node@26.6.12)(terser@5.51.4)))(ember-source@7.4.2(@glimmer/component@2.2.1)):
     dependencies:
       '@ember/test-helpers': 5.8.1(@babel/core@8.1.8)
       '@ember/test-waiters': 4.1.2
