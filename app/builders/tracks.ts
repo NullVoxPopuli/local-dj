@@ -11,6 +11,13 @@ export type TracksQuery = {
    * A playlist id: only its songs, in its order unless sorted.
    */
   playlist?: string | undefined;
+  minBpm?: string | undefined;
+  maxBpm?: string | undefined;
+  /**
+   * In seconds.
+   */
+  minTime?: string | undefined;
+  maxTime?: string | undefined;
 };
 
 export function queryTracks(query: TracksQuery) {

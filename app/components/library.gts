@@ -17,7 +17,7 @@ import { keepLatest } from "reactiveweb/keep-latest";
 import { addToLive } from "#app/builders/live-entries.ts";
 import { queryTracks } from "#app/builders/tracks.ts";
 import { messageOf, statusOf } from "#app/utils/request-error.ts";
-import { formatTime } from "#app/utils/time.ts";
+import { formatTime, parseTime } from "#app/utils/time.ts";
 import AddIcon from "~icons/material-symbols/playlist-add";
 import PlaylistIcon from "~icons/material-symbols/queue-music";
 import UploadIcon from "~icons/material-symbols/upload";
@@ -95,6 +95,13 @@ const columns: TableColumn<Track>[] = [
   { key: "add", name: "Live", align: "center", Cell: AddCell },
 ];
 
+/**
+ * Seconds in the URL, shown as "m:ss" in the field.
+ */
+function timeOf(seconds: string | undefined) {
+  return seconds ? formatTime(Number(seconds)) : "";
+}
+
 function totalPages(result: ReactiveDataDocument<Track[]>) {
   return Number(result.meta?.totalPages ?? 1);
 }
@@ -146,6 +153,10 @@ export class Library extends Component<{ Element: HTMLElement }> {
       sort: params["sort"] as string | undefined,
       page: params["page"] as string | undefined,
       playlist: this.source?.id,
+      minBpm: params["minBpm"] as string | undefined,
+      maxBpm: params["maxBpm"] as string | undefined,
+      minTime: params["minTime"] as string | undefined,
+      maxTime: params["maxTime"] as string | undefined,
     });
   }
 
@@ -205,6 +216,23 @@ export class Library extends Component<{ Element: HTMLElement }> {
 
     await this.playlists.forget(source);
     await this.router.replaceWith({ queryParams: { playlist: "", page: "1" } });
+  };
+
+  setBpm = (name: "minBpm" | "maxBpm", event: Event) => {
+    const value = (event.target as HTMLInputElement).value;
+
+    void this.router.replaceWith({ queryParams: { [name]: value, page: "1" } });
+  };
+
+  /**
+   * Text that is not a time stays in the field, marked invalid, and does not change the list.
+   */
+  setTime = (name: "minTime" | "maxTime", event: Event) => {
+    const seconds = parseTime((event.target as HTMLInputElement).value);
+
+    if (seconds === undefined) return;
+
+    void this.router.replaceWith({ queryParams: { [name]: String(seconds), page: "1" } });
   };
 
   search = (event: Event) => {
@@ -293,6 +321,58 @@ export class Library extends Component<{ Element: HTMLElement }> {
           value={{qp "q"}}
           {{on "input" this.search}}
         />
+        <div class="ranges">
+          <div class="range" role="group" aria-labelledby="bpm-range">
+            <span id="bpm-range">BPM</span>
+            <input
+              type="number"
+              min="0"
+              inputmode="numeric"
+              placeholder="Min"
+              aria-label="Lowest BPM"
+              value={{qp "minBpm"}}
+              {{on "change" (fn this.setBpm "minBpm")}}
+              data-test-min-bpm
+            />
+            <span aria-hidden="true">–</span>
+            <input
+              type="number"
+              min="0"
+              inputmode="numeric"
+              placeholder="Max"
+              aria-label="Highest BPM"
+              value={{qp "maxBpm"}}
+              {{on "change" (fn this.setBpm "maxBpm")}}
+              data-test-max-bpm
+            />
+          </div>
+          <div class="range" role="group" aria-labelledby="time-range">
+            <span id="time-range">Time</span>
+            <input
+              type="text"
+              inputmode="numeric"
+              pattern="\d+(:[0-5]\d)?"
+              placeholder="0:00"
+              title="Minutes, or minutes:seconds"
+              aria-label="Shortest time"
+              value={{timeOf (qp "minTime")}}
+              {{on "change" (fn this.setTime "minTime")}}
+              data-test-min-time
+            />
+            <span aria-hidden="true">–</span>
+            <input
+              type="text"
+              inputmode="numeric"
+              pattern="\d+(:[0-5]\d)?"
+              placeholder="9:59"
+              title="Minutes, or minutes:seconds"
+              aria-label="Longest time"
+              value={{timeOf (qp "maxTime")}}
+              {{on "change" (fn this.setTime "maxTime")}}
+              data-test-max-time
+            />
+          </div>
+        </div>
       </header>
 
       {{#if this.shown}}
@@ -402,6 +482,31 @@ export class Library extends Component<{ Element: HTMLElement }> {
 
       input[type="search"] {
         min-block-size: 2.5rem;
+      }
+
+      .ranges {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--gap-2) var(--gap-4);
+      }
+
+      .range {
+        display: flex;
+        align-items: center;
+        gap: var(--gap-2);
+      }
+
+      .range > span:first-child {
+        min-inline-size: 2.5rem;
+        font-weight: 600;
+      }
+
+      .range input {
+        inline-size: 6rem;
+      }
+
+      .range input:user-invalid {
+        border-color: var(--color-danger);
       }
 
       .list {

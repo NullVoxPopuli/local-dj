@@ -62,6 +62,37 @@ module("Application | a DJ set", function (hooks) {
     assert.true(currentURL().includes("q=bravo"), "the search is in the URL");
   });
 
+  test("the library filters by a BPM range and a time range", async function (assert) {
+    await visit("/");
+
+    await fillIn("[data-test-min-bpm]", "100");
+    assert.deepEqual(titles("tbody tr td:nth-child(2)"), ["Zed"], "124 BPM is 100 or more");
+    assert.true(currentURL().includes("minBpm=100"), "the filter is in the URL");
+
+    await fillIn("[data-test-min-bpm]", "");
+    await fillIn("[data-test-max-bpm]", "120");
+    assert.deepEqual(titles("tbody tr td:nth-child(2)"), ["Yan"], "a song with no BPM is left out");
+
+    await fillIn("[data-test-max-bpm]", "");
+    await fillIn("[data-test-min-time]", "1:30");
+    assert.deepEqual(titles("tbody tr td:nth-child(2)"), ["Xu", "Yan"], "1:30 and longer");
+    assert.true(currentURL().includes("minTime=90"), "the time is in seconds in the URL");
+
+    await fillIn("[data-test-max-time]", "1");
+    assert.dom("tbody tr").doesNotExist("nothing is from 1:30 to 1:00");
+
+    await fillIn("[data-test-max-time]", "abc");
+    assert.true(
+      currentURL().includes("maxTime=60"),
+      "text that is not a time does not change the list",
+    );
+
+    await fillIn("[data-test-min-time]", "");
+    await fillIn("[data-test-max-time]", "2");
+    assert.deepEqual(titles("tbody tr td:nth-child(2)"), ["Xu", "Yan", "Zed"], "2 is two minutes");
+    assert.dom("[data-test-max-time]").hasValue("2:00");
+  });
+
   test("songs that played and the playing song stay in place", async function (assert) {
     await visit("/");
 

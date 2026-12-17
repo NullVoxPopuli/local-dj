@@ -15,6 +15,17 @@ import type { ResolvedPlaylist } from "./playlists.ts";
 
 const JSON_API = "application/vnd.api+json";
 
+/**
+ * A number from the query string, or `undefined` when it is missing or not a number.
+ */
+function numberParam(value: string | undefined) {
+  if (value === undefined || value.trim() === "") return undefined;
+
+  const number = Number(value);
+
+  return Number.isFinite(number) ? number : undefined;
+}
+
 function folderResource(library: Library, folder: Folder) {
   return {
     type: "library-folder",
@@ -225,6 +236,10 @@ export function createApp(
       q: c.req.query("q"),
       sort: c.req.query("sort"),
       page: Number(c.req.query("page") ?? 1),
+      minBpm: numberParam(c.req.query("minBpm")),
+      maxBpm: numberParam(c.req.query("maxBpm")),
+      minTime: numberParam(c.req.query("minTime")),
+      maxTime: numberParam(c.req.query("maxTime")),
       trackIds: playlistId ? (await library.playlist(playlistId)).trackIds : undefined,
     });
 

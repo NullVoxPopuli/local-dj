@@ -50,6 +50,26 @@ export interface TrackQuery {
   q?: string;
   sort?: string;
   page?: number;
+  /**
+   * Inclusive. A song with no BPM tag is left out when either one is set.
+   */
+  minBpm?: number;
+  maxBpm?: number;
+  /**
+   * Inclusive, in seconds.
+   */
+  minTime?: number;
+  maxTime?: number;
+}
+
+/**
+ * Whether `value` is within the bounds. A bound that is `undefined` does not limit.
+ */
+function within(value: number | null, min: number | undefined, max: number | undefined) {
+  if (min === undefined && max === undefined) return true;
+  if (value === null) return false;
+
+  return (min === undefined || value >= min) && (max === undefined || value <= max);
 }
 
 interface SavedState {
@@ -402,7 +422,7 @@ export class Library {
     return common.picture?.[0];
   }
 
-  queryTracks({ q, sort, page = 1, trackIds }: TrackQuery) {
+  queryTracks({ q, sort, page = 1, trackIds, minBpm, maxBpm, minTime, maxTime }: TrackQuery) {
     const words = (q ?? "").toLowerCase().split(/\s+/).filter(Boolean);
     const source = trackIds
       ? trackIds.map((id) => this.#tracks.get(id)).filter((track): track is Track => Boolean(track))
@@ -410,7 +430,11 @@ export class Library {
     const matches = source.filter((track) => {
       const text = `${track.title} ${track.artist} ${track.album}`.toLowerCase();
 
-      return words.every((word) => text.includes(word));
+      return (
+        words.every((word) => text.includes(word)) &&
+        within(track.bpm, minBpm, maxBpm) &&
+        within(track.duration, minTime, maxTime)
+      );
     });
 
     /**

@@ -201,6 +201,24 @@ describe("tracks", () => {
     assert.deepEqual(await titles("-year"), ["Bravo", "Alpha", "Charlie", "untagged song"]);
   });
 
+  test("filters by a BPM range and a time range, with both ends included", async () => {
+    const titles = async (filters: string) =>
+      (await call<Resource[]>("GET", `/tracks?sort=title&${filters}`)).json.data.map(
+        (track) => track.attributes.title,
+      );
+
+    assert.deepEqual(await titles("minBpm=100"), ["Alpha"]);
+    assert.deepEqual(await titles("minBpm=98&maxBpm=124"), ["Alpha", "Bravo"]);
+    assert.deepEqual(await titles("maxBpm=100"), ["Bravo"], "songs with no BPM are left out");
+    assert.deepEqual(await titles("minTime=10&maxTime=20"), ["Alpha", "Bravo"]);
+    assert.deepEqual(await titles("maxTime=5"), ["untagged song"]);
+    assert.deepEqual(
+      await titles("minBpm=&maxTime=abc"),
+      ["Alpha", "Bravo", "Charlie", "untagged song"],
+      "empty or bad values do not limit",
+    );
+  });
+
   test("songs from an older scan are read again for the new tag fields", async () => {
     const oldData = join(root, "old-data");
     const saved = JSON.parse(await readFile(join(root, "data", "state.json"), "utf8")) as {
