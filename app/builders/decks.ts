@@ -51,6 +51,21 @@ export function updateDeck(deck: Deck, attributes: DeckChange, track?: Track) {
 }
 
 /**
+ * Stops the deck and unloads its song. The server allows it on Preview only.
+ */
+export function unloadDeck(deck: Deck) {
+  return withReactiveResponse<Deck>({
+    url: `/api/decks/${deck.id}`,
+    method: "PATCH",
+    op: "updateRecord",
+    records: [cacheKeyFor(deck)],
+    body: JSON.stringify({
+      data: { type: "deck", id: deck.id, relationships: { track: { data: null } } },
+    }),
+  });
+}
+
+/**
  * Live moves to the next queued song, or stops when there is none.
  */
 export function playNextLive(deck: Deck) {

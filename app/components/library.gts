@@ -15,7 +15,7 @@ import PauseIcon from "~icons/material-symbols/pause";
 import AddIcon from "~icons/material-symbols/playlist-add";
 
 import { OutputPicker } from "./output-picker.gts";
-import { SeekBar } from "./seek-bar.gts";
+import { PreviewPlayer } from "./preview-player.gts";
 
 import type RouterService from "@ember/routing/router-service";
 import type { ReactiveDataDocument } from "@warp-drive/core/reactive";
@@ -30,19 +30,26 @@ class PreviewCell extends Component<CellSignature<Track>> {
     return this.args.row.data;
   }
 
+  get isLoaded() {
+    return this.decks.preview.track?.id === this.track.id;
+  }
+
+  get label() {
+    if (this.decks.isPreviewing(this.track)) return "Pause the preview";
+    if (this.isLoaded) return "Resume the preview";
+
+    return "Preview";
+  }
+
   toggle = () => this.decks.togglePreview(this.track);
 
   <template>
-    <span class="title">
+    <span class="title" data-state={{if this.isLoaded "loaded"}}>
       <Button
         @variant="bare"
-        @tooltip={{if (this.decks.isPreviewing this.track) "Stop the preview" "Preview"}}
+        @tooltip={{this.label}}
         @onClick={{this.toggle}}
-        aria-label="{{if
-          (this.decks.isPreviewing this.track)
-          'Stop the preview of'
-          'Preview'
-        }} {{this.track.title}}"
+        aria-label="{{this.label}}: {{this.track.title}}"
         aria-pressed={{if (this.decks.isPreviewing this.track) "true" "false"}}
       >
         {{#if (this.decks.isPreviewing this.track)}}
@@ -60,6 +67,14 @@ class PreviewCell extends Component<CellSignature<Track>> {
         align-items: center;
         gap: var(--gap-2);
         min-inline-size: 10rem;
+      }
+
+      /**
+       * The song in the Preview player, also while it is paused.
+       */
+      .title[data-state="loaded"] {
+        color: color-mix(in oklab, var(--color-primary), var(--color-text) 35%);
+        font-weight: 600;
       }
     </style>
   </template>
@@ -123,12 +138,7 @@ export class Library extends Component<{ Element: HTMLElement }> {
       <header class="panel-header">
         <h2 id="preview-heading">Preview</h2>
         <OutputPicker @deck={{this.decks.preview}} @label="Preview output" />
-        {{#if this.decks.preview.track}}
-          <div class="previewing" data-test-previewing>
-            <p>Previewing <strong>{{this.decks.preview.track.title}}</strong></p>
-            <SeekBar @deck={{this.decks.preview}} @label="Preview position" />
-          </div>
-        {{/if}}
+        <PreviewPlayer />
         <input
           type="search"
           aria-label="Search songs"
@@ -171,6 +181,7 @@ export class Library extends Component<{ Element: HTMLElement }> {
 
     <style scoped>
       .library {
+        container-type: inline-size;
         display: flex;
         flex-direction: column;
         min-block-size: 0;
@@ -185,10 +196,6 @@ export class Library extends Component<{ Element: HTMLElement }> {
       h2 {
         margin: 0;
         font-size: 1.25rem;
-      }
-
-      .previewing p {
-        margin: 0;
       }
 
       input[type="search"] {

@@ -71,23 +71,33 @@ module("Application | a DJ set", function (hooks) {
 
     const live = document.querySelector("[data-test-now-playing-title]")?.textContent;
 
-    await click("[aria-label='Preview Bravo']");
-    assert.dom("[data-test-previewing]").includesText("Previewing Bravo");
-    assert.dom("[aria-label='Stop the preview of Bravo']").hasAttribute("aria-pressed", "true");
+    assert.dom("[data-test-preview-player]").includesText("Nothing to preview");
+    assert.dom("[data-test-preview-play-pause]").hasAttribute("aria-disabled", "");
+
+    await click("[aria-label='Preview: Bravo']");
+    assert.dom("[data-test-preview-title]").hasText("Bravo");
+    assert.dom("[aria-label='Pause the preview: Bravo']").hasAttribute("aria-pressed", "true");
 
     /**
      * The position comes from mpv on the server, through the event stream.
      */
     await waitUntil(
       () =>
-        document.querySelector("[data-test-previewing] [data-test-elapsed]")?.textContent !==
+        document.querySelector("[data-test-preview-player] [data-test-elapsed]")?.textContent !==
         "0:00",
       { timeout: 5000 },
     );
-    assert.dom("[data-test-previewing] [data-test-elapsed]").doesNotHaveTextContaining("0:00");
     assert.strictEqual(document.querySelector("[data-test-now-playing-title]")?.textContent, live);
 
-    await click("[aria-label='Stop the preview of Bravo']");
-    assert.dom("[aria-label='Preview Bravo']").hasAttribute("aria-pressed", "false");
+    await click("[aria-label='Pause the preview']");
+    assert.dom("[aria-label='Resume the preview: Bravo']").exists("the row shows the paused song");
+
+    await click("[aria-label='Forward 10 seconds']");
+    assert
+      .dom("[data-test-preview-player] [data-test-elapsed]")
+      .hasText(/^0:1\d$/, "about 10 seconds in");
+
+    await click("[aria-label='Stop the preview']");
+    assert.dom("[data-test-preview-player]").includesText("Nothing to preview");
   });
 });

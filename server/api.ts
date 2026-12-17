@@ -84,7 +84,7 @@ function entryDocument(library: Library, entry: LiveEntry) {
 interface ResourceBody {
   data?: {
     attributes?: Record<string, unknown>;
-    relationships?: Record<string, { data?: { id?: string } }>;
+    relationships?: Record<string, { data?: { id?: string } | null }>;
   };
 }
 
@@ -276,16 +276,26 @@ export function createApp(
 
   /**
    * Changes a deck: `paused`, `position` (seconds) and `outputId` attributes,
-   * and on Preview, a `track` relationship that loads and plays that track.
+   * and on Preview, a `track` relationship that loads and plays that track,
+   * or stops and unloads the song when it is `null`.
    */
   api.patch("/decks/:id", async (c) => {
     const data = await body(c.req.raw);
     const deck = decks.deck(c.req.param("id"));
     const attributes = data.attributes ?? {};
-    const trackId = data.relationships?.track?.data?.id;
+    const track = data.relationships?.track;
+    const trackId = track?.data?.id;
 
     if (typeof attributes.outputId === "string") {
       await decks.setOutput(deck.state.id, attributes.outputId);
+    }
+
+    if (track && track.data === null) {
+      if (deck !== decks.preview) {
+        throw new LibraryError(422, "Live stops when the Live list ends. Use Next to move on.");
+      }
+
+      await deck.stop();
     }
 
     if (trackId !== undefined) {

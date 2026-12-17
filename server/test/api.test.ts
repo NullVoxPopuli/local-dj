@@ -366,6 +366,17 @@ describe("decks", () => {
     assert.equal(Math.round(preview.position), 12);
   });
 
+  test("Preview stops and unloads its song", async () => {
+    const { json } = await call("PATCH", "/decks/preview", {
+      type: "deck",
+      id: "preview",
+      relationships: { track: { data: null } },
+    });
+
+    assert.equal(json.data.relationships?.track?.data, null);
+    assert.equal((await deck("preview")).title, undefined);
+  });
+
   test("when a Live song ends, the server plays the next queued song", async () => {
     const { json } = await call("POST", "/live-entries", {
       type: "live-entry",

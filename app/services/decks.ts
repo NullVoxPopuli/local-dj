@@ -1,6 +1,6 @@
 import Service, { service } from "@ember/service";
 
-import { playNextLive, queryDecks, updateDeck } from "#app/builders/decks.ts";
+import { playNextLive, queryDecks, unloadDeck, updateDeck } from "#app/builders/decks.ts";
 
 import { policy } from "./store.ts";
 
@@ -71,6 +71,14 @@ export default class DecksService extends Service {
   };
 
   seek = (deck: Deck, position: number) => this.store.request(updateDeck(deck, { position }));
+
+  /**
+   * Moves by a number of seconds, and stays inside the song.
+   */
+  skip = (deck: Deck, seconds: number) =>
+    this.seek(deck, Math.min(Math.max(deck.position + seconds, 0), Math.max(deck.duration - 1, 0)));
+
+  stopPreview = () => this.store.request(unloadDeck(this.preview));
 
   setOutput = (deck: Deck, outputId: string) => this.store.request(updateDeck(deck, { outputId }));
 
