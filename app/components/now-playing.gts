@@ -11,21 +11,23 @@ import NextIcon from "~icons/material-symbols/skip-next";
 
 import { SeekBar } from "./seek-bar.gts";
 
-import type LiveService from "#app/services/live.ts";
+import type DecksService from "#app/services/decks.ts";
 
 /**
  * The song that the room hears.
  */
 export class NowPlaying extends Component<{ Element: HTMLElement }> {
-  @service declare live: LiveService;
+  @service declare decks: DecksService;
 
-  get player() {
-    return this.live.player;
+  get deck() {
+    return this.decks.live;
   }
 
   get track() {
-    return this.player.track;
+    return this.deck.track;
   }
+
+  toggle = () => this.decks.togglePause(this.deck);
 
   get art() {
     return this.track ? artURL(this.track) : undefined;
@@ -60,11 +62,11 @@ export class NowPlaying extends Component<{ Element: HTMLElement }> {
       <div class="controls">
         <Button
           @variant="primary"
-          @onClick={{this.live.toggle}}
-          aria-label={{if this.player.paused "Play" "Pause"}}
+          @onClick={{this.toggle}}
+          aria-label={{if this.deck.paused "Play" "Pause"}}
           data-test-play-pause
         >
-          {{#if this.player.paused}}
+          {{#if this.deck.paused}}
             <PlayIcon aria-hidden="true" />
           {{else}}
             <PauseIcon aria-hidden="true" />
@@ -72,14 +74,14 @@ export class NowPlaying extends Component<{ Element: HTMLElement }> {
         </Button>
         <Button
           @tooltip="Play the next song in Live"
-          @onClick={{this.live.next}}
+          @onClick={{this.decks.next}}
           aria-label="Next song"
         >
           <NextIcon aria-hidden="true" />
         </Button>
       </div>
 
-      <SeekBar class="progress" @player={{this.player}} @label="Song position" />
+      <SeekBar class="progress" @deck={{this.deck}} @label="Song position" />
     </section>
 
     <style scoped>

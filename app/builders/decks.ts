@@ -1,0 +1,64 @@
+import { cacheKeyFor } from "@warp-drive/core";
+import { withReactiveResponse } from "@warp-drive/core/request";
+
+import type { Deck, Output, Track } from "#app/data/schemas.ts";
+
+export function queryDecks() {
+  return withReactiveResponse<Deck[]>({
+    url: "/api/decks",
+    method: "GET",
+    op: "query",
+    cacheOptions: { types: ["deck"] },
+  });
+}
+
+export function queryOutputs() {
+  return withReactiveResponse<Output[]>({
+    url: "/api/outputs",
+    method: "GET",
+    op: "query",
+    cacheOptions: { types: ["output"] },
+  });
+}
+
+interface DeckChange {
+  paused?: boolean;
+  /**
+   * Seconds from the start of the song.
+   */
+  position?: number;
+  outputId?: string;
+}
+
+/**
+ * The server answers after mpv took the change, with the new state of the deck.
+ */
+export function updateDeck(deck: Deck, attributes: DeckChange, track?: Track) {
+  return withReactiveResponse<Deck>({
+    url: `/api/decks/${deck.id}`,
+    method: "PATCH",
+    op: "updateRecord",
+    records: [cacheKeyFor(deck)],
+    body: JSON.stringify({
+      data: {
+        type: "deck",
+        id: deck.id,
+        attributes,
+        relationships: track ? { track: { data: { type: "track", id: track.id } } } : undefined,
+      },
+    }),
+  });
+}
+
+/**
+ * Live moves to the next queued song, or stops when there is none.
+ */
+export function playNextLive(deck: Deck) {
+  return withReactiveResponse<Deck>({
+    url: "/api/decks/live/next",
+    method: "POST",
+    op: "updateRecord",
+    records: [cacheKeyFor(deck)],
+    cacheOptions: { types: ["live-entry"] },
+  });
+}

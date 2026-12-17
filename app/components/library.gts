@@ -20,32 +20,32 @@ import { SeekBar } from "./seek-bar.gts";
 import type RouterService from "@ember/routing/router-service";
 import type { ReactiveDataDocument } from "@warp-drive/core/reactive";
 import type { Track } from "#app/data/schemas.ts";
-import type PreviewService from "#app/services/preview.ts";
+import type DecksService from "#app/services/decks.ts";
 import type Store from "#app/services/store.ts";
 
 class PreviewCell extends Component<CellSignature<Track>> {
-  @service declare preview: PreviewService;
+  @service declare decks: DecksService;
 
   get track() {
     return this.args.row.data;
   }
 
-  toggle = () => this.preview.toggle(this.track);
+  toggle = () => this.decks.togglePreview(this.track);
 
   <template>
     <span class="title">
       <Button
         @variant="bare"
-        @tooltip={{if (this.preview.isPlaying this.track) "Stop the preview" "Preview"}}
+        @tooltip={{if (this.decks.isPreviewing this.track) "Stop the preview" "Preview"}}
         @onClick={{this.toggle}}
         aria-label="{{if
-          (this.preview.isPlaying this.track)
+          (this.decks.isPreviewing this.track)
           'Stop the preview of'
           'Preview'
         }} {{this.track.title}}"
-        aria-pressed={{if (this.preview.isPlaying this.track) "true" "false"}}
+        aria-pressed={{if (this.decks.isPreviewing this.track) "true" "false"}}
       >
-        {{#if (this.preview.isPlaying this.track)}}
+        {{#if (this.decks.isPreviewing this.track)}}
           <PauseIcon aria-hidden="true" />
         {{else}}
           <PlayIcon aria-hidden="true" />
@@ -109,7 +109,7 @@ function total(result: ReactiveDataDocument<Track[]>) {
  * Every song in the library folders. The DJ listens here before a song goes to Live.
  */
 export class Library extends Component<{ Element: HTMLElement }> {
-  @service declare preview: PreviewService;
+  @service declare decks: DecksService;
   @service declare router: RouterService;
 
   search = (event: Event) => {
@@ -122,11 +122,11 @@ export class Library extends Component<{ Element: HTMLElement }> {
     <section class="library" aria-labelledby="preview-heading" ...attributes>
       <header class="panel-header">
         <h2 id="preview-heading">Preview</h2>
-        <OutputPicker @player={{this.preview.player}} @label="Preview output" />
-        {{#if this.preview.player.track}}
-          <div class="previewing">
-            <p>Previewing <strong>{{this.preview.player.track.title}}</strong></p>
-            <SeekBar @player={{this.preview.player}} @label="Preview position" />
+        <OutputPicker @deck={{this.decks.preview}} @label="Preview output" />
+        {{#if this.decks.preview.track}}
+          <div class="previewing" data-test-previewing>
+            <p>Previewing <strong>{{this.decks.preview.track.title}}</strong></p>
+            <SeekBar @deck={{this.decks.preview}} @label="Preview position" />
           </div>
         {{/if}}
         <input

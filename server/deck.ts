@@ -1,0 +1,252 @@
+import { type ChildProcess, spawn } from "node:child_process";
+import { EventEmitter } from "node:events";
+import { createConnection, type Socket } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+
+export type DeckId = "preview" | "live";
+
+export interface DeckState {
+  id: DeckId;
+  trackId: string | null;
+  position: number;
+  duration: number;
+  paused: boolean;
+  outputId: string;
+}
+
+export interface Output {
+  id: string;
+  description: string;
+}
+
+export interface DeckOptions {
+  outputId?: string;
+  /**
+   * Extra mpv arguments. Tests pass `--ao=null`, which plays in real time to no device.
+   */
+  mpvArgs?: string[];
+}
+
+interface Reply {
+  request_id?: number;
+  error?: string;
+  data?: unknown;
+  event?: string;
+  name?: string;
+  reason?: string;
+}
+
+interface Pending {
+  resolve: (data: unknown) => void;
+  reject: (error: Error) => void;
+}
+
+/**
+ * Position updates go to the browsers at most this often.
+ */
+const POSITION_INTERVAL = 250;
+
+function socketPath(id: DeckId) {
+  const name = `local-dj-${process.pid}-${id}`;
+
+  return process.platform === "win32" ? `\\\\.\\pipe\\${name}` : join(tmpdir(), `${name}.sock`);
+}
+
+async function connect(path: string) {
+  for (let attempt = 0; attempt < 100; attempt++) {
+    try {
+      return await new Promise<Socket>((resolve, reject) => {
+        const socket = createConnection(path, () => resolve(socket));
+
+        socket.once("error", reject);
+      });
+    } catch {
+      await sleep(50);
+    }
+  }
+
+  throw new Error(`mpv did not open its IPC socket at ${path}.`);
+}
+
+/**
+ * One mpv process that plays one song at a time to one audio device.
+ * Preview and Live each have a deck, so each can play to its own device at the same time.
+ */
+export class Deck extends EventEmitter<{ change: [DeckState]; ended: [] }> {
+  readonly state: DeckState;
+
+  #process: ChildProcess;
+  #socket: Socket;
+  #pending = new Map<number, Pending>();
+  #nextRequest = 1;
+  #buffer = "";
+  #lastPositionEmit = 0;
+
+  private constructor(id: DeckId, process: ChildProcess, socket: Socket, outputId: string) {
+    super();
+    this.state = { id, trackId: null, position: 0, duration: 0, paused: true, outputId };
+    this.#process = process;
+    this.#socket = socket;
+    socket.setEncoding("utf8");
+    socket.on("data", (chunk: string) => this.#receive(chunk));
+  }
+
+  static async start(id: DeckId, options: DeckOptions = {}) {
+    const path = socketPath(id);
+    const outputId = options.outputId ?? "auto";
+    const child = spawn(
+      "mpv",
+      [
+        "--idle=yes",
+        "--no-video",
+        "--no-terminal",
+        "--pause",
+        `--audio-device=${outputId}`,
+        `--input-ipc-server=${path}`,
+      ].concat(options.mpvArgs ?? []),
+      { stdio: "ignore" },
+    );
+
+    const failed = new Promise<never>((_, reject) => {
+      child.once("error", (error) =>
+        reject(new Error(`Could not start mpv. Install mpv to play audio. (${error.message})`)),
+      );
+    });
+    const deck = new Deck(id, child, await Promise.race([connect(path), failed]), outputId);
+
+    await deck.#command("observe_property", 1, "time-pos");
+    await deck.#command("observe_property", 2, "duration");
+    await deck.#command("observe_property", 3, "pause");
+
+    return deck;
+  }
+
+  #receive(chunk: string) {
+    this.#buffer += chunk;
+
+    const lines = this.#buffer.split("\n");
+
+    this.#buffer = lines.pop() ?? "";
+
+    for (const line of lines) {
+      if (line.trim()) this.#handle(JSON.parse(line) as Reply);
+    }
+  }
+
+  #handle(reply: Reply) {
+    if (reply.request_id !== undefined) {
+      const pending = this.#pending.get(reply.request_id);
+
+      this.#pending.delete(reply.request_id);
+
+      if (reply.error === "success") {
+        pending?.resolve(reply.data);
+      } else {
+        pending?.reject(new Error(`mpv: ${reply.error}`));
+      }
+
+      return;
+    }
+
+    if (reply.event === "end-file" && reply.reason === "eof") {
+      this.emit("ended");
+
+      return;
+    }
+
+    if (reply.event !== "property-change") return;
+
+    if (reply.name === "time-pos") {
+      this.state.position = typeof reply.data === "number" ? reply.data : 0;
+
+      const now = Date.now();
+
+      if (now - this.#lastPositionEmit < POSITION_INTERVAL) return;
+
+      this.#lastPositionEmit = now;
+    } else if (reply.name === "duration" && typeof reply.data === "number") {
+      this.state.duration = reply.data;
+    } else if (reply.name === "pause") {
+      this.state.paused = reply.data === true;
+    } else {
+      return;
+    }
+
+    this.#changed();
+  }
+
+  #changed() {
+    this.emit("change", this.state);
+  }
+
+  #command(...command: unknown[]) {
+    const request_id = this.#nextRequest++;
+
+    return new Promise<unknown>((resolve, reject) => {
+      this.#pending.set(request_id, { resolve, reject });
+      this.#socket.write(`${JSON.stringify({ command, request_id })}\n`);
+    });
+  }
+
+  async load(track: { id: string; path: string; duration: number }, options: { paused: boolean }) {
+    await this.#command("set_property", "pause", options.paused);
+    await this.#command("loadfile", track.path, "replace");
+    this.state.trackId = track.id;
+    this.state.position = 0;
+    this.state.duration = track.duration;
+    this.state.paused = options.paused;
+    this.#changed();
+  }
+
+  async setPaused(paused: boolean) {
+    await this.#command("set_property", "pause", paused);
+    this.state.paused = paused;
+    this.#changed();
+  }
+
+  async seek(seconds: number) {
+    await this.#command("seek", seconds, "absolute");
+    this.state.position = seconds;
+    this.#changed();
+  }
+
+  async setOutput(outputId: string) {
+    await this.#command("set_property", "audio-device", outputId);
+    this.state.outputId = outputId;
+    this.#changed();
+  }
+
+  async stop() {
+    await this.#command("stop");
+    this.state.trackId = null;
+    this.state.position = 0;
+    this.state.duration = 0;
+    this.state.paused = true;
+    this.#changed();
+  }
+
+  async outputs() {
+    const list = (await this.#command("get_property", "audio-device-list")) as {
+      name: string;
+      description: string;
+    }[];
+
+    /**
+     * With PipeWire or PulseAudio, each real device is listed there too,
+     * and the ALSA entries are mostly resampler and bridge plugins.
+     */
+    const hasSoundServer = list.some((device) => /^(pipewire|pulse)\//.test(device.name));
+    const devices = hasSoundServer
+      ? list.filter((device) => !device.name.startsWith("alsa"))
+      : list;
+
+    return devices.map((device): Output => ({ id: device.name, description: device.description }));
+  }
+
+  close() {
+    this.#socket.destroy();
+    this.#process.kill();
+  }
+}

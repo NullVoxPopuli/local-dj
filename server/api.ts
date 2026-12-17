@@ -1,28 +1,16 @@
-import { createReadStream, existsSync } from "node:fs";
-import { stat } from "node:fs/promises";
-import { extname, join } from "node:path";
-import { Readable } from "node:stream";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
+import { streamSSE } from "hono/streaming";
 
 import { type Folder, type Library, LibraryError, type LiveEntry, type Track } from "./library.ts";
 
-const JSON_API = "application/vnd.api+json";
+import type { DeckState } from "./deck.ts";
+import type { Decks } from "./decks.ts";
 
-const AUDIO_TYPES: Record<string, string> = {
-  ".aac": "audio/aac",
-  ".aif": "audio/aiff",
-  ".aiff": "audio/aiff",
-  ".flac": "audio/flac",
-  ".m4a": "audio/mp4",
-  ".mp3": "audio/mpeg",
-  ".oga": "audio/ogg",
-  ".ogg": "audio/ogg",
-  ".opus": "audio/ogg",
-  ".wav": "audio/wav",
-  ".webm": "audio/webm",
-};
+const JSON_API = "application/vnd.api+json";
 
 function folderResource(library: Library, folder: Folder) {
   return {
@@ -64,6 +52,27 @@ function entryResource(library: Library, entry: LiveEntry) {
   };
 }
 
+function deckDocument(library: Library, state: DeckState) {
+  const track = state.trackId ? library.findTrack(state.trackId) : undefined;
+
+  return {
+    data: {
+      type: "deck",
+      id: state.id,
+      attributes: {
+        position: state.position,
+        duration: state.duration,
+        paused: state.paused,
+        outputId: state.outputId,
+      },
+      relationships: {
+        track: { data: track ? { type: "track", id: track.id } : null },
+      },
+    },
+    included: track ? [trackResource(track)] : [],
+  };
+}
+
 function entryDocument(library: Library, entry: LiveEntry) {
   return {
     data: entryResource(library, entry),
@@ -86,38 +95,11 @@ async function body(request: Request) {
   }
 }
 
-/**
- * Serves a file with Range support, so the audio element can seek without downloading the whole file.
- */
-async function sendFile(request: Request, path: string, type: string) {
-  const { size } = await stat(path);
-  const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get("range") ?? "");
-  let start = 0;
-  let end = size - 1;
-
-  if (range && (range[1] || range[2])) {
-    start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
-    end = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
-
-    if (start > end) {
-      return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${size}` } });
-    }
-  }
-
-  const headers = new Headers({
-    "Accept-Ranges": "bytes",
-    "Content-Length": String(end - start + 1),
-    "Content-Type": type,
-  });
-
-  if (range) headers.set("Content-Range", `bytes ${start}-${end}/${size}`);
-
-  const stream = Readable.toWeb(createReadStream(path, { start, end })) as ReadableStream;
-
-  return new Response(stream, { status: range ? 206 : 200, headers });
-}
-
-export function createApp(library: Library, options: { distDirectory?: string } = {}) {
+export function createApp(
+  library: Library,
+  decks: Decks,
+  options: { distDirectory?: string } = {},
+) {
   const app = new Hono();
   const api = new Hono();
 
@@ -178,16 +160,6 @@ export function createApp(library: Library, options: { distDirectory?: string } 
     );
   });
 
-  api.get("/tracks/:id/audio", (c) => {
-    const track = library.track(c.req.param("id"));
-
-    return sendFile(
-      c.req.raw,
-      track.path,
-      AUDIO_TYPES[extname(track.path).toLowerCase()] ?? "application/octet-stream",
-    );
-  });
-
   api.get("/tracks/:id/art", async (c) => {
     const picture = await library.artOf(c.req.param("id"));
 
@@ -232,7 +204,9 @@ export function createApp(library: Library, options: { distDirectory?: string } 
     const attributes = (await body(c.req.raw)).attributes ?? {};
     const id = c.req.param("id");
 
-    if ("status" in attributes) {
+    if (attributes.status === "playing") {
+      await decks.playEntry(id);
+    } else if ("status" in attributes) {
       await library.setStatus(id, attributes.status);
     }
 
@@ -248,6 +222,98 @@ export function createApp(library: Library, options: { distDirectory?: string } 
 
     return c.body(null, 204);
   });
+
+  api.get("/outputs", async (c) => {
+    const outputs = await decks.live.outputs();
+
+    return c.json(
+      {
+        data: outputs.map((output) => ({
+          type: "output",
+          id: output.id,
+          attributes: { description: output.description },
+        })),
+      },
+      200,
+      { "Content-Type": JSON_API },
+    );
+  });
+
+  api.get("/decks", (c) => {
+    const documents = decks.all.map((deck) => deckDocument(library, deck.state));
+
+    return c.json(
+      {
+        data: documents.map((document) => document.data),
+        included: documents.flatMap((document) => document.included),
+      },
+      200,
+      { "Content-Type": JSON_API },
+    );
+  });
+
+  /**
+   * Changes a deck: `paused`, `position` (seconds) and `outputId` attributes,
+   * and on Preview, a `track` relationship that loads and plays that track.
+   */
+  api.patch("/decks/:id", async (c) => {
+    const data = await body(c.req.raw);
+    const deck = decks.deck(c.req.param("id"));
+    const attributes = data.attributes ?? {};
+    const trackId = data.relationships?.track?.data?.id;
+
+    if (typeof attributes.outputId === "string") {
+      await decks.setOutput(deck.state.id, attributes.outputId);
+    }
+
+    if (trackId !== undefined) {
+      if (deck !== decks.preview) {
+        throw new LibraryError(422, "Live plays songs from the Live list. Add the song to Live.");
+      }
+
+      await deck.load(library.track(trackId), { paused: false });
+    }
+
+    if (typeof attributes.paused === "boolean") {
+      if (deck === decks.live && !deck.state.trackId && !attributes.paused) {
+        await decks.next();
+      } else {
+        await deck.setPaused(attributes.paused);
+      }
+    }
+
+    if (typeof attributes.position === "number") {
+      await deck.seek(attributes.position);
+    }
+
+    return c.json(deckDocument(library, deck.state), 200, { "Content-Type": JSON_API });
+  });
+
+  api.post("/decks/live/next", async (c) => {
+    await decks.next();
+
+    return c.json(deckDocument(library, decks.live.state), 200, { "Content-Type": JSON_API });
+  });
+
+  /**
+   * Deck changes, and Live list changes that the server makes itself, such as the next song.
+   */
+  api.get("/events", (c) =>
+    streamSSE(c, async (stream) => {
+      const sendDeck = (state: DeckState) =>
+        void stream.writeSSE({ event: "deck", data: JSON.stringify(deckDocument(library, state)) });
+      const sendLive = () => void stream.writeSSE({ event: "live-entries", data: "{}" });
+
+      decks.on("deck", sendDeck);
+      decks.on("live", sendLive);
+
+      for (const deck of decks.all) sendDeck(deck.state);
+
+      await new Promise<void>((resolve) => stream.onAbort(resolve));
+      decks.off("deck", sendDeck);
+      decks.off("live", sendLive);
+    }),
+  );
 
   app.route("/api", api);
 

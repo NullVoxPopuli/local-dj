@@ -71,3 +71,49 @@ export interface LibraryFolder {
   scannedAt: string | null;
   [Type]: "library-folder";
 }
+
+export const DeckSchema = withDefaults({
+  type: "deck",
+  fields: [
+    { kind: "field", name: "position" },
+    { kind: "field", name: "duration" },
+    { kind: "field", name: "paused" },
+    { kind: "field", name: "outputId" },
+    {
+      kind: "belongsTo",
+      name: "track",
+      type: "track",
+      options: { async: false, inverse: null, linksMode: true },
+    },
+  ],
+});
+
+/**
+ * An mpv player on the server. Preview and Live each have one.
+ */
+export interface Deck {
+  id: "preview" | "live";
+  /**
+   * In seconds.
+   */
+  position: number;
+  duration: number;
+  paused: boolean;
+  outputId: string;
+  track: Track | null;
+  [Type]: "deck";
+}
+
+export const OutputSchema = withDefaults({
+  type: "output",
+  fields: [{ kind: "field", name: "description" }],
+});
+
+/**
+ * An audio device on the server, as mpv names it.
+ */
+export interface Output {
+  id: string;
+  description: string;
+  [Type]: "output";
+}

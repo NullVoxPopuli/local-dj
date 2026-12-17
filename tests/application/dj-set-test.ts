@@ -1,4 +1,4 @@
-import { click, currentURL, fillIn, visit } from "@ember/test-helpers";
+import { click, currentURL, fillIn, visit, waitUntil } from "@ember/test-helpers";
 import { module, test } from "qunit";
 import { setupApplicationTest } from "ember-qunit";
 
@@ -64,5 +64,30 @@ module("Application | a DJ set", function (hooks) {
 
     await click("[aria-label='Remove Bravo from Live']");
     assert.deepEqual(liveEntries(), ["Alpha:played", "Charlie:playing"]);
+  });
+
+  test("Preview plays on the server while Live keeps its song", async function (assert) {
+    await visit("/");
+
+    const live = document.querySelector("[data-test-now-playing-title]")?.textContent;
+
+    await click("[aria-label='Preview Bravo']");
+    assert.dom("[data-test-previewing]").includesText("Previewing Bravo");
+    assert.dom("[aria-label='Stop the preview of Bravo']").hasAttribute("aria-pressed", "true");
+
+    /**
+     * The position comes from mpv on the server, through the event stream.
+     */
+    await waitUntil(
+      () =>
+        document.querySelector("[data-test-previewing] [data-test-elapsed]")?.textContent !==
+        "0:00",
+      { timeout: 5000 },
+    );
+    assert.dom("[data-test-previewing] [data-test-elapsed]").doesNotHaveTextContaining("0:00");
+    assert.strictEqual(document.querySelector("[data-test-now-playing-title]")?.textContent, live);
+
+    await click("[aria-label='Stop the preview of Bravo']");
+    assert.dom("[aria-label='Preview Bravo']").hasAttribute("aria-pressed", "false");
   });
 });

@@ -1,33 +1,44 @@
 import Component from "@glimmer/component";
+import { tracked } from "@glimmer/tracking";
 import { uniqueId } from "@ember/helper";
 import { service } from "@ember/service";
 
-import { Button } from "nvp.ui/button";
+import { Request } from "@warp-drive/ember";
+import { getPromiseState } from "reactiveweb/get-promise-state";
 
-import { canPickOutput, type Player } from "#app/audio/player.ts";
+import { queryOutputs } from "#app/builders/decks.ts";
 import SpeakerIcon from "~icons/material-symbols/speaker-outline";
 
-import type OutputsService from "#app/services/outputs.ts";
+import type { Deck } from "#app/data/schemas.ts";
+import type DecksService from "#app/services/decks.ts";
 
 interface Signature {
   Element: HTMLDivElement;
   Args: {
-    player: Player;
+    deck: Deck;
     label: string;
   };
 }
 
 /**
- * Picks the device that one player plays to.
+ * Picks the audio device on the server that one deck plays to.
  */
 export class OutputPicker extends Component<Signature> {
-  @service declare outputs: OutputsService;
+  @service declare decks: DecksService;
+
+  @tracked change: Promise<unknown> | undefined;
+
+  get error() {
+    const error: unknown = this.change ? getPromiseState(this.change).error : undefined;
+
+    if (!error) return undefined;
+
+    return error instanceof Error ? error.message : "Could not use this device.";
+  }
 
   pick = (event: Event) => {
-    void this.args.player.setOutput((event.target as HTMLSelectElement).value);
+    this.change = this.decks.setOutput(this.args.deck, (event.target as HTMLSelectElement).value);
   };
-
-  nameOf = (device: MediaDeviceInfo, index: number) => device.label || `Output ${index + 1}`;
 
   <template>
     {{#let (uniqueId) as |id|}}
@@ -37,28 +48,26 @@ export class OutputPicker extends Component<Signature> {
           {{@label}}
         </label>
 
-        {{#if canPickOutput}}
-          <select id={{id}} {{on "change" this.pick}}>
-            <option value="" selected={{eq @player.outputId ""}}>System default</option>
-            {{#each this.outputs.devices as |device index|}}
-              {{#unless (eq device.deviceId "default")}}
-                <option value={{device.deviceId}} selected={{eq @player.outputId device.deviceId}}>
-                  {{this.nameOf device index}}
+        <Request @query={{(queryOutputs)}}>
+          <:loading>
+            <select id={{id}} disabled><option>Loading devices…</option></select>
+          </:loading>
+          <:content as |result|>
+            <select id={{id}} {{on "change" this.pick}}>
+              {{#each result.data as |output|}}
+                <option value={{output.id}} selected={{eq @deck.outputId output.id}}>
+                  {{output.description}}
                 </option>
-              {{/unless}}
-            {{/each}}
-          </select>
+              {{/each}}
+            </select>
+          </:content>
+          <:error as |error|>
+            <span role="alert">Could not list the devices: {{error.message}}</span>
+          </:error>
+        </Request>
 
-          {{#unless this.outputs.hasNames}}
-            <Button @onClick={{this.outputs.showNames}}>Show device names</Button>
-          {{/unless}}
-        {{else}}
-          <span id={{id}}>This browser always plays to the system default. Use Chrome or Edge to
-            pick a device.</span>
-        {{/if}}
-
-        {{#if @player.outputError}}
-          <p class="error" role="alert">{{@player.outputError}}</p>
+        {{#if this.error}}
+          <p class="error" role="alert">{{this.error}}</p>
         {{/if}}
       </div>
     {{/let}}
@@ -79,8 +88,9 @@ export class OutputPicker extends Component<Signature> {
       }
 
       select {
-        flex: 1;
-        min-inline-size: 12rem;
+        flex: 1 1 12rem;
+        min-inline-size: 0;
+        max-inline-size: 100%;
         padding: var(--padding-1) var(--padding-2);
         border-radius: var(--radius);
       }

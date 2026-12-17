@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { serve } from "@hono/node-server";
 
 import { createApp } from "../api.ts";
+import { Decks } from "../decks.ts";
 import { Library } from "../library.ts";
 import { writeWav } from "./wav.ts";
 
@@ -23,8 +24,13 @@ const library = await Library.open(join(root, "data"));
 
 await library.addFolder(music);
 
+/**
+ * mpv plays in real time to no device, so tests make no sound.
+ */
+const decks = await Decks.start(library, { mpvArgs: ["--ao=null"] });
+
 const server = serve(
-  { fetch: createApp(library).fetch, port: Number(process.env.PORT ?? 7360) },
+  { fetch: createApp(library, decks).fetch, port: Number(process.env.PORT ?? 7360) },
   () => {
     console.info("local-dj acceptance server is ready");
   },
@@ -32,6 +38,7 @@ const server = serve(
 
 async function stop() {
   server.close();
+  decks.close();
   await rm(root, { recursive: true, force: true });
   process.exit(0);
 }

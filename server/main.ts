@@ -5,6 +5,7 @@ import { parseArgs } from "node:util";
 import { serve } from "@hono/node-server";
 
 import { createApp } from "./api.ts";
+import { Decks } from "./decks.ts";
 import { Library } from "./library.ts";
 
 const { values } = parseArgs({
@@ -20,8 +21,20 @@ const { values } = parseArgs({
 });
 
 const library = await Library.open(values.data);
-const app = createApp(library, { distDirectory: join(import.meta.dirname, "..", "dist") });
+const decks = await Decks.start(library);
+const app = createApp(library, decks, {
+  distDirectory: join(import.meta.dirname, "..", "dist"),
+});
 
 serve({ fetch: app.fetch, port: Number(values.port) }, (info) => {
   console.info(`local-dj is listening on http://localhost:${info.port} (data in ${values.data})`);
 });
+
+/**
+ * The mpv processes must not outlive the server, or they keep playing.
+ */
+process.on("exit", () => decks.close());
+
+for (const signal of ["SIGINT", "SIGTERM"] as const) {
+  process.on(signal, () => process.exit(0));
+}

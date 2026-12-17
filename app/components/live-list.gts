@@ -8,7 +8,12 @@ import { Button } from "nvp.ui/button";
 import { StatusBar } from "nvp.ui/status-bar";
 import { getPromiseState } from "reactiveweb/get-promise-state";
 
-import { moveLiveEntry, queryLiveEntries, removeLiveEntry } from "#app/builders/live-entries.ts";
+import {
+  moveLiveEntry,
+  playLiveEntry,
+  queryLiveEntries,
+  removeLiveEntry,
+} from "#app/builders/live-entries.ts";
 import { formatTime } from "#app/utils/time.ts";
 import DownIcon from "~icons/material-symbols/arrow-downward";
 import UpIcon from "~icons/material-symbols/arrow-upward";
@@ -18,7 +23,7 @@ import NowIcon from "~icons/material-symbols/play-arrow";
 import { OutputPicker } from "./output-picker.gts";
 
 import type { LiveEntry } from "#app/data/schemas.ts";
-import type LiveService from "#app/services/live.ts";
+import type DecksService from "#app/services/decks.ts";
 import type Store from "#app/services/store.ts";
 
 /**
@@ -48,7 +53,7 @@ function byline(entry: LiveEntry) {
  * The set list for the room.
  */
 export class LiveList extends Component<{ Element: HTMLElement }> {
-  @service declare live: LiveService;
+  @service declare decks: DecksService;
   @service declare store: Store;
 
   @tracked change: Promise<unknown> | undefined;
@@ -67,7 +72,7 @@ export class LiveList extends Component<{ Element: HTMLElement }> {
 
   dismiss = () => (this.change = undefined);
 
-  playNow = (entry: LiveEntry) => this.#run(this.live.start(entry));
+  playNow = (entry: LiveEntry) => this.#run(this.store.request(playLiveEntry(entry)));
 
   moveUp = (entry: LiveEntry) =>
     this.#run(this.store.request(moveLiveEntry(entry, entry.position - 1)));
@@ -81,7 +86,7 @@ export class LiveList extends Component<{ Element: HTMLElement }> {
     <section class="live" aria-labelledby="live-heading" ...attributes>
       <header class="panel-header">
         <h2 id="live-heading">Live</h2>
-        <OutputPicker @player={{this.live.player}} @label="Live output" />
+        <OutputPicker @deck={{this.decks.live}} @label="Live output" />
       </header>
 
       {{#if this.error}}

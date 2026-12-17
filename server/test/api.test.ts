@@ -3,8 +3,10 @@ import { mkdtemp, rm, unlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import { createApp } from "../api.ts";
+import { Decks } from "../decks.ts";
 import { Library } from "../library.ts";
 import { writeWav } from "./wav.ts";
 
@@ -12,11 +14,13 @@ interface Resource {
   id: string;
   type: string;
   attributes: Record<string, unknown>;
+  relationships?: Record<string, { data: { id: string } | null }>;
 }
 
 let root: string;
 let musicFolder: string;
 let app: ReturnType<typeof createApp>;
+let decks: Decks;
 
 interface Doc<Data> {
   data: Data;
@@ -36,6 +40,28 @@ async function call<Data = Resource>(method: string, path: string, data?: unknow
   return { status: response.status, json: (text ? JSON.parse(text) : {}) as Doc<Data> };
 }
 
+async function waitFor(check: () => Promise<boolean>, what: string) {
+  for (let attempt = 0; attempt < 100; attempt++) {
+    if (await check()) return;
+    await sleep(50);
+  }
+
+  assert.fail(`Timed out waiting for ${what}`);
+}
+
+async function deck(id: "preview" | "live") {
+  const { json } = await call<Resource[]>("GET", "/decks");
+  const found = json.data.find((candidate) => candidate.id === id);
+  const trackId = found?.relationships?.track?.data?.id;
+  const track = json.included.find((candidate) => candidate.id === trackId);
+
+  return {
+    title: track?.attributes.title,
+    paused: found?.attributes.paused,
+    position: Number(found?.attributes.position),
+  };
+}
+
 async function liveOrder() {
   const { json } = await call<Resource[]>("GET", "/live-entries");
 
@@ -46,19 +72,29 @@ before(async () => {
   root = await mkdtemp(join(tmpdir(), "local-dj-test-"));
   musicFolder = join(root, "music");
 
-  await writeWav(join(musicFolder, "a.wav"), { title: "Alpha", artist: "Zed", album: "One" }, 1);
+  await writeWav(join(musicFolder, "a.wav"), { title: "Alpha", artist: "Zed", album: "One" }, 10);
   await writeWav(
     join(musicFolder, "nested", "b.wav"),
     { title: "Bravo", artist: "Yan", album: "Two" },
-    2,
+    20,
   );
-  await writeWav(join(musicFolder, "c.wav"), { title: "Charlie", artist: "Xu", album: "Three" }, 3);
+  await writeWav(
+    join(musicFolder, "c.wav"),
+    { title: "Charlie", artist: "Xu", album: "Three" },
+    30,
+  );
   await writeWav(join(musicFolder, "untagged song.wav"), {}, 1);
 
-  app = createApp(await Library.open(join(root, "data")));
+  const library = await Library.open(join(root, "data"));
+
+  decks = await Decks.start(library, { mpvArgs: ["--ao=null"] });
+  app = createApp(library, decks);
 });
 
-after(() => rm(root, { recursive: true, force: true }));
+after(async () => {
+  decks.close();
+  await rm(root, { recursive: true, force: true });
+});
 
 describe("library folders", () => {
   test("adding a folder scans it, also in subfolders", async () => {
@@ -110,7 +146,7 @@ describe("tracks", () => {
         ["untagged song", "", ""],
       ],
     );
-    assert.equal(Math.round(tracks[1]?.attributes.duration as number), 2);
+    assert.equal(Math.round(tracks[1]?.attributes.duration as number), 20);
     assert.deepEqual(json.meta, { total: 4, totalPages: 1, page: 1 });
   });
 
@@ -136,19 +172,6 @@ describe("tracks", () => {
     const { status } = await call<Resource[]>("GET", "/tracks?sort=path");
 
     assert.equal(status, 422);
-  });
-
-  test("streams audio with Range support", async () => {
-    const { json } = await call<Resource[]>("GET", "/tracks?q=alpha");
-    const id = json.data[0]?.id;
-    const response = await app.request(`/api/tracks/${id}/audio`, {
-      headers: { Range: "bytes=0-3" },
-    });
-
-    assert.equal(response.status, 206);
-    assert.equal(response.headers.get("content-type"), "audio/wav");
-    assert.match(response.headers.get("content-range") ?? "", /^bytes 0-3\/\d+$/);
-    assert.equal(Buffer.from(await response.arrayBuffer()).toString("ascii"), "RIFF");
   });
 
   test("a second scan drops removed files", async () => {
@@ -265,7 +288,7 @@ describe("live entries", () => {
   });
 
   test("the list is saved", async () => {
-    const reopened = createApp(await Library.open(join(root, "data")));
+    const reopened = createApp(await Library.open(join(root, "data")), decks);
     const response = await reopened.request("/api/live-entries");
     const json = (await response.json()) as { data: Resource[] };
 
@@ -273,5 +296,110 @@ describe("live entries", () => {
       json.data.map((entry) => entry.attributes.status),
       ["played", "playing"],
     );
+  });
+});
+
+describe("decks", () => {
+  async function trackId(title: string) {
+    const { json } = await call<Resource[]>("GET", `/tracks?q=${title}`);
+
+    return json.data[0]?.id;
+  }
+
+  test("Live plays the playing entry on the server", async () => {
+    await waitFor(async () => (await deck("live")).position > 0.2, "Live to play");
+
+    const live = await deck("live");
+
+    assert.equal(live.title, "Alpha");
+    assert.equal(live.paused, false);
+  });
+
+  test("Preview plays another song at the same time", async () => {
+    const { json } = await call("PATCH", "/decks/preview", {
+      type: "deck",
+      id: "preview",
+      relationships: { track: { data: { type: "track", id: await trackId("bravo") } } },
+    });
+
+    assert.equal(json.data.attributes.paused, false);
+    await waitFor(async () => (await deck("preview")).position > 0.2, "Preview to play");
+    assert.equal((await deck("preview")).title, "Bravo");
+    assert.equal((await deck("live")).title, "Alpha");
+    assert.equal((await deck("live")).paused, false);
+  });
+
+  test("Live cannot load a song that is not in the Live list", async () => {
+    const { status } = await call("PATCH", "/decks/live", {
+      type: "deck",
+      id: "live",
+      relationships: { track: { data: { type: "track", id: await trackId("bravo") } } },
+    });
+
+    assert.equal(status, 422);
+  });
+
+  test("a deck pauses and seeks", async () => {
+    await call("PATCH", "/decks/preview", {
+      type: "deck",
+      id: "preview",
+      attributes: { paused: true },
+    });
+    await call("PATCH", "/decks/preview", {
+      type: "deck",
+      id: "preview",
+      attributes: { position: 12 },
+    });
+
+    const preview = await deck("preview");
+
+    assert.equal(preview.paused, true);
+    assert.equal(Math.round(preview.position), 12);
+  });
+
+  test("when a Live song ends, the server plays the next queued song", async () => {
+    const { json } = await call("POST", "/live-entries", {
+      type: "live-entry",
+      relationships: { track: { data: { type: "track", id: await trackId("bravo") } } },
+    });
+
+    await call("PATCH", "/decks/live", { type: "deck", id: "live", attributes: { position: 9.5 } });
+    await waitFor(async () => (await deck("live")).title === "Bravo", "Bravo to play");
+
+    const order = await liveOrder();
+
+    assert.deepEqual(order.slice(-2), [
+      `${order.at(-2)?.split(":")[0]}:played`,
+      `${json.data.id}:playing`,
+    ]);
+  });
+
+  test("next with nothing queued stops Live and marks the song as played", async () => {
+    const { json } = await call("POST", "/decks/live/next");
+
+    assert.equal(json.data.relationships?.track?.data, null);
+    assert.ok((await liveOrder()).every((entry) => entry.endsWith(":played")));
+  });
+
+  test("outputs are the audio devices that mpv sees", async () => {
+    const { json } = await call<Resource[]>("GET", "/outputs");
+
+    assert.ok(json.data.some((output) => output.id === "auto"));
+  });
+
+  test("the event stream starts with the state of both decks", async () => {
+    const response = await app.request("/api/events");
+    const reader = (response.body as ReadableStream<Uint8Array> | null)?.getReader();
+    let text = "";
+
+    while (reader && (text.match(/event: deck/g) ?? []).length < 2) {
+      const { value } = await reader.read();
+
+      text += new TextDecoder().decode(value);
+    }
+
+    await reader?.cancel();
+    assert.match(text, /"id":"preview"/);
+    assert.match(text, /"id":"live"/);
   });
 });

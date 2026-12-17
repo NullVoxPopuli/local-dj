@@ -42,6 +42,10 @@ interface SavedState {
   tracks: Track[];
   live: LiveEntry[];
   nextEntryId: number;
+  /**
+   * The mpv audio device of each deck.
+   */
+  outputs?: { preview?: string; live?: string };
 }
 
 export const PAGE_SIZE = 50;
@@ -328,6 +332,10 @@ export class Library {
     return track;
   }
 
+  findTrack(id: string) {
+    return this.#tracks.get(id);
+  }
+
   async artOf(id: string) {
     const track = this.track(id);
 
@@ -357,6 +365,15 @@ export class Library {
       totalPages,
       page: current,
     };
+  }
+
+  get outputs() {
+    return this.#state.outputs ?? {};
+  }
+
+  async setOutput(deck: "preview" | "live", outputId: string) {
+    this.#state.outputs = Object.assign({}, this.#state.outputs, { [deck]: outputId });
+    await this.#save();
   }
 
   get live() {

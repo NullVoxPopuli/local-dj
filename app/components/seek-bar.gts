@@ -1,57 +1,70 @@
+import Component from "@glimmer/component";
+import { service } from "@ember/service";
+
 import { formatTime } from "#app/utils/time.ts";
 
-import type { TOC } from "@ember/component/template-only";
-import type { Player } from "#app/audio/player.ts";
+import type { Deck } from "#app/data/schemas.ts";
+import type DecksService from "#app/services/decks.ts";
 
-function seekTo(player: Player) {
-  return (event: Event) => player.seek(Number((event.target as HTMLInputElement).value));
-}
-
-function remaining(player: Player) {
-  return `-${formatTime(player.duration - player.currentTime)}`;
-}
-
-export const SeekBar: TOC<{
+interface Signature {
   Element: HTMLDivElement;
-  Args: { player: Player; label: string };
-}> = <template>
-  <div class="seek-bar" ...attributes>
-    <span class="time" data-test-elapsed>{{formatTime @player.currentTime}}</span>
-    <input
-      type="range"
-      aria-label={{@label}}
-      aria-valuetext="{{formatTime @player.currentTime}} of {{formatTime @player.duration}}"
-      min="0"
-      max={{@player.duration}}
-      step="any"
-      value={{@player.currentTime}}
-      disabled={{if @player.track false true}}
-      {{on "input" (seekTo @player)}}
-    />
-    <span class="time" data-test-remaining>{{remaining @player}}</span>
-  </div>
+  Args: { deck: Deck; label: string };
+}
 
-  <style scoped>
-    .seek-bar {
-      display: grid;
-      grid-template-columns: auto 1fr auto;
-      align-items: center;
-      gap: var(--gap-2);
-    }
+export class SeekBar extends Component<Signature> {
+  @service declare decks: DecksService;
 
-    input {
-      inline-size: 100%;
-      accent-color: var(--color-primary);
-    }
+  get remaining() {
+    return `-${formatTime(this.args.deck.duration - this.args.deck.position)}`;
+  }
 
-    .time {
-      font-variant-numeric: tabular-nums;
-      font-size: 0.875rem;
-      min-inline-size: 3.5em;
-    }
+  /**
+   * Seeks when the thumb is let go, not on every step of a drag,
+   * so mpv gets one seek per move.
+   */
+  seek = (event: Event) => {
+    void this.decks.seek(this.args.deck, Number((event.target as HTMLInputElement).value));
+  };
 
-    .time:last-child {
-      text-align: end;
-    }
-  </style>
-</template>;
+  <template>
+    <div class="seek-bar" ...attributes>
+      <span class="time" data-test-elapsed>{{formatTime @deck.position}}</span>
+      <input
+        type="range"
+        aria-label={{@label}}
+        aria-valuetext="{{formatTime @deck.position}} of {{formatTime @deck.duration}}"
+        min="0"
+        max={{@deck.duration}}
+        step="any"
+        value={{@deck.position}}
+        disabled={{if @deck.track false true}}
+        {{on "change" this.seek}}
+      />
+      <span class="time" data-test-remaining>{{this.remaining}}</span>
+    </div>
+
+    <style scoped>
+      .seek-bar {
+        display: grid;
+        grid-template-columns: auto 1fr auto;
+        align-items: center;
+        gap: var(--gap-2);
+      }
+
+      input {
+        inline-size: 100%;
+        accent-color: var(--color-primary);
+      }
+
+      .time {
+        font-variant-numeric: tabular-nums;
+        font-size: 0.875rem;
+        min-inline-size: 3.5em;
+      }
+
+      .time:last-child {
+        text-align: end;
+      }
+    </style>
+  </template>
+}

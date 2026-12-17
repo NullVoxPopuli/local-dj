@@ -20,10 +20,6 @@ export function queryTracks(query: TracksQuery) {
   });
 }
 
-export function audioURL(track: Track) {
-  return `/api/tracks/${track.id}/audio`;
-}
-
 export function artURL(track: Track) {
   return track.hasArt ? `/api/tracks/${track.id}/art` : undefined;
 }

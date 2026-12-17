@@ -2,7 +2,13 @@ import { useRecommendedStore } from "@warp-drive/core";
 import { DefaultCachePolicy } from "@warp-drive/core/store";
 import { JSONAPICache } from "@warp-drive/json-api";
 
-import { LibraryFolderSchema, LiveEntrySchema, TrackSchema } from "#app/data/schemas.ts";
+import {
+  DeckSchema,
+  LibraryFolderSchema,
+  LiveEntrySchema,
+  OutputSchema,
+  TrackSchema,
+} from "#app/data/schemas.ts";
 
 import type { Store as BaseStore } from "@warp-drive/core";
 import type { Handler, NextFn } from "@warp-drive/core/request";
@@ -51,14 +57,19 @@ const JSONAPIHeaders: Handler = {
   },
 };
 
+/**
+ * Exported for changes that the server reports on its own, such as the next song in Live.
+ */
+export const policy = new MutationCachePolicy({
+  apiCacheSoftExpires: 30_000,
+  apiCacheHardExpires: 15 * 60_000,
+});
+
 const Store = useRecommendedStore({
   cache: JSONAPICache,
-  policy: new MutationCachePolicy({
-    apiCacheSoftExpires: 30_000,
-    apiCacheHardExpires: 15 * 60_000,
-  }),
+  policy,
   handlers: [JSONAPIHeaders],
-  schemas: [TrackSchema, LiveEntrySchema, LibraryFolderSchema],
+  schemas: [TrackSchema, LiveEntrySchema, LibraryFolderSchema, DeckSchema, OutputSchema],
 });
 
 type Store = InstanceType<typeof Store>;
