@@ -3,6 +3,7 @@ import { Header } from "nvp.ui/header";
 import { Shell } from "nvp.ui/shell";
 import { ThemeToggle } from "nvp.ui/theme-toggle";
 
+import { FullscreenButton } from "#app/components/fullscreen-button.gts";
 import { LibraryFolders } from "#app/components/library-folders.gts";
 import { Workspace } from "#app/components/workspace.gts";
 
@@ -16,12 +17,13 @@ import { Workspace } from "#app/components/workspace.gts";
         </:left>
         <:right>
           <LibraryFolders />
+          <FullscreenButton @target="workspace" />
           <GitHubButton @repo="NullVoxPopuli/local-dj"><span class="nvp__sr-only">local-dj on GitHub</span></GitHubButton>
           <ThemeToggle />
         </:right>
       </Header>
 
-      <Workspace class="windows" />
+      <Workspace id="workspace" class="windows" />
     </div>
   </Shell>
 
@@ -42,6 +44,10 @@ import { Workspace } from "#app/components/workspace.gts";
     .windows {
       flex: 1;
       min-block-size: 0;
+    }
+
+    .windows:fullscreen {
+      background-color: var(--color-page-background);
     }
   </style>
 </template>
