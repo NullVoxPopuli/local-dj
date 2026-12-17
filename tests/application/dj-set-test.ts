@@ -32,6 +32,7 @@ module("Application | a DJ set", function (hooks) {
   test("the library lists every song, and searches and sorts on the server", async function (assert) {
     await visit("/");
 
+    assert.dom("input[type=search]").isFocused("the search has the focus, not a window");
     assert.deepEqual(titles("tbody tr td:nth-child(2)"), ["Xu", "Yan", "Zed"], "sorted by artist");
 
     const table = document.querySelector("table");

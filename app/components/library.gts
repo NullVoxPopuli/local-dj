@@ -283,8 +283,11 @@ export class Library extends Component<{ Element: HTMLElement }> {
         {{/if}}
         <OutputPicker @deck={{this.decks.preview}} @label="Preview output" />
         <PreviewPlayer />
+        {{! The search is where the DJ starts, so it has the focus when the page loads. }}
+        {{! template-lint-disable no-autofocus-attribute }}
         <input
           type="search"
+          autofocus
           aria-label="Search songs"
           placeholder="Search title, artist, album"
           value={{qp "q"}}
