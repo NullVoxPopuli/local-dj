@@ -49,6 +49,25 @@ function numberOf(entry: LiveEntry) {
   return entry.position + 1;
 }
 
+function songKey(entry: LiveEntry) {
+  const { artist, title } = entry.track;
+
+  return `${artist}\u0000${title}`.toLowerCase().replace(/\s+/g, " ").trim();
+}
+
+/**
+ * The number of the first row with the same song, when this row repeats it:
+ * the same file, or the same artist and title in another file.
+ */
+function repeatOf(entries: LiveEntry[], entry: LiveEntry) {
+  const key = songKey(entry);
+  const first = entries.find(
+    (other) => other.track.id === entry.track.id || songKey(other) === key,
+  );
+
+  return first && first !== entry ? numberOf(first) : undefined;
+}
+
 function byline(entry: LiveEntry) {
   return [entry.track.artist, entry.track.album].filter(Boolean).join(" · ");
 }
@@ -139,52 +158,64 @@ export class LiveList extends Component<{ Element: HTMLElement }> {
           {{#if result.data.length}}
             <ol class="entries">
               {{#each result.data as |entry|}}
-                <li class="entry" data-status={{entry.status}} data-test-live-entry={{entry.id}}>
-                  <span class="number">{{numberOf entry}}</span>
-                  <span class="time">{{formatTime entry.track.duration}}</span>
-                  <span class="song">
-                    <span class="title" data-test-live-title>{{entry.track.title}}</span>
-                    <span class="byline">{{byline entry}}</span>
-                  </span>
+                {{#let (repeatOf result.data entry) as |firstNumber|}}
+                  <li
+                    class="entry"
+                    data-status={{entry.status}}
+                    data-repeat={{if firstNumber "repeat"}}
+                    data-test-live-entry={{entry.id}}
+                  >
+                    <span class="number">{{numberOf entry}}</span>
+                    <span class="time">{{formatTime entry.track.duration}}</span>
+                    <span class="song">
+                      <span class="title" data-test-live-title>{{entry.track.title}}</span>
+                      <span class="byline">
+                        {{#if firstNumber}}
+                          <span class="repeat" data-test-repeat>Repeat of {{firstNumber}} ·</span>
+                        {{/if}}
+                        {{byline entry}}
+                      </span>
+                    </span>
 
-                  <span class="actions">
-                    {{#if (eq entry.status "playing")}}
-                      <Badge @variant="primary">Playing</Badge>
-                    {{else if (eq entry.status "played")}}
-                      <Badge>Played</Badge>
-                    {{else}}
-                      <Button
-                        @variant="bare"
-                        @tooltip="Play now"
-                        @onClick={{fn this.playNow entry}}
-                        aria-label="Play {{entry.track.title}} now"
-                      ><NowIcon aria-hidden="true" /></Button>
-                      <Button
-                        @variant="bare"
-                        @tooltip="Move up"
-                        @disabled={{if
-                          (isFirstQueued result.data entry)
-                          "Songs that played stay above"
-                        }}
-                        @onClick={{fn this.moveUp entry}}
-                        aria-label="Move {{entry.track.title}} up"
-                      ><UpIcon aria-hidden="true" /></Button>
-                      <Button
-                        @variant="bare"
-                        @tooltip="Move down"
-                        @disabled={{if (isLast result.data entry) "This is the last song"}}
-                        @onClick={{fn this.moveDown entry}}
-                        aria-label="Move {{entry.track.title}} down"
-                      ><DownIcon aria-hidden="true" /></Button>
-                      <Button
-                        @variant="bare"
-                        @tooltip="Remove from Live"
-                        @onClick={{fn this.remove entry}}
-                        aria-label="Remove {{entry.track.title}} from Live"
-                      ><CloseIcon aria-hidden="true" /></Button>
-                    {{/if}}
-                  </span>
-                </li>
+                    <span class="actions">
+                      {{#if (eq entry.status "playing")}}
+                        <Badge @variant="primary">Playing</Badge>
+                      {{else if (eq entry.status "played")}}
+                        <Badge>Played</Badge>
+                      {{else}}
+                        <Button
+                          @variant="bare"
+                          @tooltip="Play now"
+                          @onClick={{fn this.playNow entry}}
+                          aria-label="Play {{entry.track.title}} now"
+                        ><NowIcon aria-hidden="true" /></Button>
+                        <Button
+                          @variant="bare"
+                          @tooltip="Move up"
+                          @disabled={{if
+                            (isFirstQueued result.data entry)
+                            "Songs that played stay above"
+                          }}
+                          @onClick={{fn this.moveUp entry}}
+                          aria-label="Move {{entry.track.title}} up"
+                        ><UpIcon aria-hidden="true" /></Button>
+                        <Button
+                          @variant="bare"
+                          @tooltip="Move down"
+                          @disabled={{if (isLast result.data entry) "This is the last song"}}
+                          @onClick={{fn this.moveDown entry}}
+                          aria-label="Move {{entry.track.title}} down"
+                        ><DownIcon aria-hidden="true" /></Button>
+                        <Button
+                          @variant="bare"
+                          @tooltip="Remove from Live"
+                          @onClick={{fn this.remove entry}}
+                          aria-label="Remove {{entry.track.title}} from Live"
+                        ><CloseIcon aria-hidden="true" /></Button>
+                      {{/if}}
+                    </span>
+                  </li>
+                {{/let}}
               {{/each}}
             </ol>
           {{else}}
@@ -202,6 +233,7 @@ export class LiveList extends Component<{ Element: HTMLElement }> {
 
     <style scoped>
       .live {
+        container-type: inline-size;
         display: flex;
         flex-direction: column;
         min-block-size: 0;
@@ -265,6 +297,19 @@ export class LiveList extends Component<{ Element: HTMLElement }> {
         border-block-end: var(--border-width) var(--border-style) var(--border-color);
       }
 
+      /**
+       * A song that is already in the set, so the DJ sees it before it plays twice.
+       */
+      .entry[data-repeat="repeat"] .title,
+      .entry[data-repeat="repeat"] .time,
+      .repeat {
+        color: var(--color-danger-text);
+      }
+
+      .repeat {
+        font-weight: 600;
+      }
+
       .entry[data-status="played"] {
         opacity: 0.6;
       }
@@ -312,6 +357,22 @@ export class LiveList extends Component<{ Element: HTMLElement }> {
         justify-content: end;
         gap: var(--gap-1);
         min-inline-size: 9rem;
+      }
+
+      /**
+       * In a narrow window, the buttons go under the song, so the title keeps its width.
+       */
+      @container (width < 30rem) {
+        .entry {
+          grid-template-columns: 2rem 3.5em minmax(0, 1fr);
+          row-gap: var(--gap-1);
+        }
+
+        .actions {
+          grid-column: 2 / -1;
+          justify-content: start;
+          min-inline-size: 0;
+        }
       }
 
       .empty {

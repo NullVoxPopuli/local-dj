@@ -188,6 +188,17 @@ module("Application | a DJ set", function (hooks) {
       "in playlist order",
     );
 
+    const rows = Array.from(document.querySelectorAll("[data-test-live-entry]"));
+    const alphaAgain = rows.at(-1);
+    const firstAlpha = rows.findIndex(
+      (row) => row.querySelector("[data-test-live-title]")?.textContent?.trim() === "Alpha",
+    );
+
+    assert.true(firstAlpha < rows.length - 1, "Alpha was already in the set");
+    assert
+      .dom(alphaAgain?.querySelector("[data-test-repeat]") ?? null)
+      .hasText(`Repeat of ${firstAlpha + 1} ·`, "a song that is already in the set is marked");
+
     await click("[aria-label='Close the playlist Warm up']");
     assert.dom("[data-test-playlist]").doesNotExist("closing the window unloads the playlist");
   });
