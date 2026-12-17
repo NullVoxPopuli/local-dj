@@ -1,15 +1,18 @@
 import Component from "@glimmer/component";
-import { tracked } from "@glimmer/tracking";
+import { cached, tracked } from "@glimmer/tracking";
 import { service } from "@ember/service";
 
-import { Request } from "@warp-drive/ember";
+import { createRequestSubscription } from "@warp-drive/core/reactive";
+import { DISPOSE } from "@warp-drive/core/signals/-leaked";
 import { qp } from "ember-primitives/qp";
+import { use } from "ember-resources";
 import { Button } from "nvp.ui/button";
 import { InlineConfirmButton } from "nvp.ui/inline-confirm-button";
 import { Pagination } from "nvp.ui/pagination";
 import { StatusBar } from "nvp.ui/status-bar";
 import { type CellSignature, Table, type TableColumn } from "nvp.ui/table";
 import { getPromiseState } from "reactiveweb/get-promise-state";
+import { keepLatest } from "reactiveweb/keep-latest";
 
 import { addToLive } from "#app/builders/live-entries.ts";
 import { queryTracks } from "#app/builders/tracks.ts";
@@ -107,6 +110,7 @@ export class Library extends Component<{ Element: HTMLElement }> {
   @service declare decks: DecksService;
   @service declare router: RouterService;
   @service declare playlists: PlaylistsService;
+  @service declare store: Store;
 
   @tracked loading: Promise<unknown> | undefined;
 
@@ -128,6 +132,47 @@ export class Library extends Component<{ Element: HTMLElement }> {
     return this.playlists.find(
       this.router.currentRoute?.queryParams["playlist"] as string | undefined,
     );
+  }
+
+  /**
+   * A new object only when the URL changes, because the subscription starts a request for each new one.
+   */
+  @cached
+  get query() {
+    const params = this.router.currentRoute?.queryParams ?? {};
+
+    return queryTracks({
+      q: params["q"] as string | undefined,
+      sort: params["sort"] as string | undefined,
+      page: params["page"] as string | undefined,
+      playlist: this.source?.id,
+    });
+  }
+
+  autorefresh = true;
+  autorefreshBehavior = "refresh" as const;
+
+  /**
+   * The subscription that `<Request>` uses, so a scan or a mutation still refreshes the list.
+   * `<Request>` swaps in its loading block for each new query, which rebuilds the whole table.
+   * It reads `query` and the autorefresh fields from this component.
+   */
+  @cached
+  get tracks() {
+    return createRequestSubscription(this.store, this);
+  }
+
+  /**
+   * The last list stays on screen while a new sort, search or page loads.
+   */
+  @use shown = keepLatest({
+    value: () => this.tracks.result,
+    when: () => this.tracks.reqState.isLoading,
+  });
+
+  willDestroy() {
+    super.willDestroy();
+    this.tracks[DISPOSE]();
   }
 
   chooseFile = () => {
@@ -247,41 +292,31 @@ export class Library extends Component<{ Element: HTMLElement }> {
         />
       </header>
 
-      <Request
-        @query={{queryTracks
-          (hash q=(qp "q") sort=(qp "sort") page=(qp "page") playlist=this.source.id)
-        }}
-        @autorefresh={{true}}
-        @autorefreshBehavior="refresh"
-      >
-        <:loading>Loading songs…</:loading>
-
-        <:content as |result|>
-          <div class="list">
-            <Table @caption="Songs" @columns={{columns}} @data={{result.data}}>
-              <:empty>
-                {{#if this.source}}
-                  No songs of
-                  {{this.source.name}}
-                  are in the library{{if (qp "q") " for this search"}}.
-                {{else if (qp "q")}}
-                  No songs match "{{qp "q"}}".
-                {{else}}
-                  No songs yet. Add a folder with Library folders at the top.
-                {{/if}}
-              </:empty>
-            </Table>
-          </div>
-          <footer class="list-footer">
-            <span>{{total result}} songs</span>
-            <Pagination @totalPages={{totalPages result}} />
-          </footer>
-        </:content>
-
-        <:error as |error|>
-          <p role="alert">Could not load the songs: {{error.message}}</p>
-        </:error>
-      </Request>
+      {{#if this.shown}}
+        <div class="list" aria-busy={{if this.tracks.reqState.isLoading "true"}}>
+          <Table @caption="Songs" @columns={{columns}} @data={{this.shown.data}}>
+            <:empty>
+              {{#if this.source}}
+                No songs of
+                {{this.source.name}}
+                are in the library{{if (qp "q") " for this search"}}.
+              {{else if (qp "q")}}
+                No songs match "{{qp "q"}}".
+              {{else}}
+                No songs yet. Add a folder with Library folders at the top.
+              {{/if}}
+            </:empty>
+          </Table>
+        </div>
+        <footer class="list-footer">
+          <span>{{total this.shown}} songs</span>
+          <Pagination @totalPages={{totalPages this.shown}} />
+        </footer>
+      {{else if this.tracks.reqState.isError}}
+        <p role="alert">Could not load the songs: {{messageOf this.tracks.reqState.reason}}</p>
+      {{else}}
+        <p>Loading songs…</p>
+      {{/if}}
     </section>
 
     <style scoped>

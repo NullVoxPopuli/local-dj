@@ -34,8 +34,17 @@ module("Application | a DJ set", function (hooks) {
 
     assert.deepEqual(titles("tbody tr td:nth-child(2)"), ["Xu", "Yan", "Zed"], "sorted by artist");
 
+    const table = document.querySelector("table");
+    const rows = Array.from(document.querySelectorAll("tbody tr"));
+
     await click("th a[href*='sort=duration']");
     assert.deepEqual(titles("tbody tr td:nth-child(2)"), ["Zed", "Yan", "Xu"], "shortest first");
+    assert.strictEqual(document.querySelector("table"), table, "a new sort keeps the table");
+    assert.deepEqual(
+      Array.from(document.querySelectorAll("tbody tr")),
+      rows.toReversed(),
+      "and moves the rows of the same songs",
+    );
 
     await click("th a[href*='sort=-duration']");
     assert.deepEqual(titles("tbody tr td:nth-child(2)"), ["Xu", "Yan", "Zed"], "longest first");
