@@ -1,4 +1,5 @@
 import { Header } from "nvp.ui/header";
+import { Shell } from "nvp.ui/shell";
 import { ThemeToggle } from "nvp.ui/theme-toggle";
 
 import { Library } from "#app/components/library.gts";
@@ -7,23 +8,26 @@ import { LiveList } from "#app/components/live-list.gts";
 import { NowPlaying } from "#app/components/now-playing.gts";
 
 <template>
-  <div class="app">
-    <Header @position="top">
-      <:left>
-        <h1 class="name">local-dj</h1>
-      </:left>
-      <:right>
-        <LibraryFolders />
-        <ThemeToggle />
-      </:right>
-    </Header>
+  {{! Shell keeps the theme class on <body> in step with the ThemeToggle. }}
+  <Shell>
+    <div class="app">
+      <Header @position="top">
+        <:left>
+          <h1 class="name">local-dj</h1>
+        </:left>
+        <:right>
+          <LibraryFolders />
+          <ThemeToggle />
+        </:right>
+      </Header>
 
-    <main class="main">
-      <NowPlaying class="now-playing" />
-      <Library class="preview" />
-      <LiveList class="live" />
-    </main>
-  </div>
+      <main class="main">
+        <NowPlaying class="now-playing" />
+        <Library class="preview" />
+        <LiveList class="live" />
+      </main>
+    </div>
+  </Shell>
 
   {{outlet}}
 
