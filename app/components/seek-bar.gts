@@ -58,7 +58,10 @@ export class SeekBar extends Component<Signature> {
 
       .time {
         font-variant-numeric: tabular-nums;
-        font-size: 0.875rem;
+        /**
+         * A player can set this to grow the times with its own size.
+         */
+        font-size: var(--seek-time-size, 0.875rem);
         min-inline-size: 3.5em;
       }
 

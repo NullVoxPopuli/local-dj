@@ -97,7 +97,8 @@ export class NowPlaying extends Component<{ Element: HTMLElement }> {
       }
 
       .layout {
-        --art-size: clamp(3.5rem, min(100cqb - 1rem, 30cqi), 28rem);
+        --art-size: max(3.5rem, min(100cqb - 1rem, 35cqi));
+        --seek-time-size: max(0.875rem, min(5cqb, 1.6cqi));
 
         display: grid;
         grid-template-columns: var(--art-size) minmax(0, 1fr) auto;
@@ -106,7 +107,7 @@ export class NowPlaying extends Component<{ Element: HTMLElement }> {
           "art progress progress";
         align-content: center;
         align-items: center;
-        gap: clamp(0.25rem, 3cqb, 1.5rem) clamp(0.75rem, 3cqi, 2.5rem);
+        gap: max(0.25rem, 3cqb) max(0.75rem, 2.5cqi);
         block-size: 100%;
       }
 
@@ -142,13 +143,13 @@ export class NowPlaying extends Component<{ Element: HTMLElement }> {
       }
 
       .title {
-        font-size: clamp(1.125rem, min(12cqb, 4cqi), 3.5rem);
+        font-size: max(1.125rem, min(12cqb, 4.5cqi));
         font-weight: 600;
         line-height: 1.2;
       }
 
       .byline {
-        font-size: clamp(0.875rem, min(6cqb, 2cqi), 1.75rem);
+        font-size: max(0.875rem, min(6cqb, 2.2cqi));
         opacity: 0.8;
       }
 
@@ -157,7 +158,7 @@ export class NowPlaying extends Component<{ Element: HTMLElement }> {
         align-self: end;
         display: flex;
         gap: var(--gap-2);
-        font-size: clamp(1rem, min(7cqb, 2.5cqi), 2rem);
+        font-size: max(1rem, min(7cqb, 2.5cqi));
       }
 
       /**
@@ -182,7 +183,8 @@ export class NowPlaying extends Component<{ Element: HTMLElement }> {
        */
       @container (aspect-ratio < 4 / 5) {
         .layout {
-          --art-size: clamp(4rem, min(45cqb, 80cqi), 28rem);
+          --art-size: max(4rem, min(45cqb, 80cqi));
+          --seek-time-size: max(0.875rem, min(2.5cqb, 4cqi));
 
           grid-template-columns: minmax(0, 1fr);
           grid-template-areas:
@@ -200,15 +202,15 @@ export class NowPlaying extends Component<{ Element: HTMLElement }> {
         }
 
         .title {
-          font-size: clamp(1.125rem, min(6cqb, 8cqi), 3rem);
+          font-size: max(1.125rem, min(6cqb, 8cqi));
         }
 
         .byline {
-          font-size: clamp(0.875rem, min(3cqb, 4cqi), 1.5rem);
+          font-size: max(0.875rem, min(3cqb, 4cqi));
         }
 
         .controls {
-          font-size: clamp(1rem, min(4cqb, 6cqi), 2rem);
+          font-size: max(1rem, min(4cqb, 6cqi));
         }
       }
 
