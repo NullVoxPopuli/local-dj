@@ -1,4 +1,5 @@
-import { withReactiveResponse } from "@warp-drive/core/request";
+import { withReactiveResponse, withResponseType } from "@warp-drive/core/request";
+import { SkipCache } from "@warp-drive/core/types/request";
 import { buildQueryParams, filterEmpty } from "@warp-drive/utilities";
 
 import type { Track, Waveform } from "#app/data/schemas.ts";
@@ -43,5 +44,16 @@ export function findWaveform(track: Track) {
   return withReactiveResponse<Waveform>({
     url: `/api/tracks/${track.id}/waveform`,
     method: "GET",
+  });
+}
+
+/**
+ * The file manager opens on the computer that runs the server, with the song file selected.
+ */
+export function showOnDisk(track: Track) {
+  return withResponseType<{ data: null }>({
+    url: `/api/tracks/${track.id}/show-on-disk`,
+    method: "POST",
+    cacheOptions: { [SkipCache]: true },
   });
 }

@@ -18,6 +18,7 @@ import { addToLive } from "#app/builders/live-entries.ts";
 import { queryTracks } from "#app/builders/tracks.ts";
 import { messageOf, statusOf } from "#app/utils/request-error.ts";
 import { formatTime, parseTime } from "#app/utils/time.ts";
+import FolderIcon from "~icons/material-symbols/folder-open-outline";
 import AddIcon from "~icons/material-symbols/playlist-add";
 import PlaylistIcon from "~icons/material-symbols/queue-music";
 import UploadIcon from "~icons/material-symbols/upload";
@@ -31,6 +32,7 @@ import type RouterService from "@ember/routing/router-service";
 import type { ReactiveDataDocument } from "@warp-drive/core/reactive";
 import type { Track } from "#app/data/schemas.ts";
 import type DecksService from "#app/services/decks.ts";
+import type DiskService from "#app/services/disk.ts";
 import type PlaylistsService from "#app/services/playlists.ts";
 import type Store from "#app/services/store.ts";
 
@@ -64,6 +66,25 @@ class AddCell extends Component<CellSignature<Track>> {
   </template>
 }
 
+/**
+ * No tooltip: each tooltip keeps a position updater running, which slows a resize.
+ */
+class DiskCell extends Component<CellSignature<Track>> {
+  @service declare disk: DiskService;
+
+  <template>
+    <Button
+      @variant="bare"
+      @onClick={{fn this.disk.show @row.data}}
+      aria-label="Show {{@row.data.title}} on disk"
+      title="Show on disk"
+      data-test-show-on-disk
+    >
+      <FolderIcon aria-hidden="true" />
+    </Button>
+  </template>
+}
+
 const columns: TableColumn<Track>[] = [
   { key: "title", name: "Title", sortable: true, Cell: PreviewCell },
   { key: "artist", name: "Artist", sortable: true },
@@ -92,6 +113,7 @@ const columns: TableColumn<Track>[] = [
     nowrap: true,
     value: ({ row }) => formatTime(row.data.duration),
   },
+  { key: "disk", name: "File", align: "center", Cell: DiskCell },
   { key: "add", name: "Live", align: "center", Cell: AddCell },
 ];
 
@@ -115,6 +137,7 @@ function total(result: ReactiveDataDocument<Track[]>) {
  */
 export class Library extends Component<{ Element: HTMLElement }> {
   @service declare decks: DecksService;
+  @service declare disk: DiskService;
   @service declare router: RouterService;
   @service declare playlists: PlaylistsService;
   @service declare store: Store;
@@ -283,6 +306,12 @@ export class Library extends Component<{ Element: HTMLElement }> {
         {{else if this.load.error}}
           <StatusBar @variant="error" @onDismiss={{this.dismissLoad}}>
             {{messageOf this.load.error}}
+          </StatusBar>
+        {{/if}}
+        {{#if this.disk.state.error}}
+          <StatusBar @variant="error" @onDismiss={{this.disk.dismiss}} data-test-disk-error>
+            Could not show the file:
+            {{messageOf this.disk.state.error}}
           </StatusBar>
         {{/if}}
         {{#if this.playlists.all.length}}

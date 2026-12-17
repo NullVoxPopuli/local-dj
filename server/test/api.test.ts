@@ -1,9 +1,13 @@
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
+import { pathToFileURL } from "node:url";
+
+import dbus from "dbus-next";
 
 import { createApp } from "../api.ts";
 import { Decks } from "../decks.ts";
@@ -38,6 +42,14 @@ async function call<Data = Resource>(method: string, path: string, data?: unknow
   const text = await response.text();
 
   return { status: response.status, json: (text ? JSON.parse(text) : {}) as Doc<Data> };
+}
+
+/**
+ * Setting a variable to `undefined` stores the text "undefined", so an unset one is deleted.
+ */
+function restoreEnv(name: string, value: string | undefined) {
+  if (value === undefined) delete process.env[name];
+  else process.env[name] = value;
 }
 
 async function waitFor(check: () => Promise<boolean>, what: string) {
@@ -139,6 +151,68 @@ describe("folder dialog", () => {
     assert.equal(status, 501);
     assert.match(json.errors[0]?.detail ?? "", /dialog is off/);
   });
+});
+
+describe("show on disk", () => {
+  test("without a file manager on the server, the API says so", async () => {
+    const [track] = (await call<Resource[]>("GET", "/tracks?q=alpha")).json.data;
+    const { status, json } = await call("POST", `/tracks/${track?.id}/show-on-disk`);
+
+    assert.equal(status, 501);
+    assert.match(json.errors[0]?.detail ?? "", /file manager is off/);
+  });
+
+  test("an unknown song is not found", async () => {
+    const { status } = await call("POST", "/tracks/nope/show-on-disk");
+
+    assert.equal(status, 404);
+  });
+
+  test(
+    "on Linux, asks the file manager of the desktop to select the file",
+    { skip: process.platform !== "linux" },
+    async () => {
+      const daemon = spawn("dbus-daemon", ["--session", "--nofork", "--print-address=1"]);
+      const address = await new Promise<string>((resolve) =>
+        daemon.stdout.once("data", (chunk: Buffer) => resolve(chunk.toString().trim())),
+      );
+      const bus = dbus.sessionBus({ busAddress: address });
+      const shown: unknown[] = [];
+
+      class FileManager extends dbus.interface.Interface {
+        ShowItems(uris: string[], startupId: string) {
+          shown.push([uris, startupId]);
+        }
+      }
+
+      FileManager.configureMembers({
+        methods: { ShowItems: { inSignature: "ass", outSignature: "" } },
+      });
+      bus.export("/org/freedesktop/FileManager1", new FileManager("org.freedesktop.FileManager1"));
+      await bus.requestName("org.freedesktop.FileManager1", 0);
+
+      const env = {
+        bus: process.env.DBUS_SESSION_BUS_ADDRESS,
+        off: process.env.LOCAL_DJ_FILE_MANAGER,
+      };
+
+      process.env.DBUS_SESSION_BUS_ADDRESS = address;
+      delete process.env.LOCAL_DJ_FILE_MANAGER;
+
+      try {
+        const [track] = (await call<Resource[]>("GET", "/tracks?q=alpha")).json.data;
+        const { status } = await call("POST", `/tracks/${track?.id}/show-on-disk`);
+
+        assert.equal(status, 200);
+        assert.deepEqual(shown, [[[pathToFileURL(join(musicFolder, "a.wav")).href], ""]]);
+      } finally {
+        restoreEnv("DBUS_SESSION_BUS_ADDRESS", env.bus);
+        restoreEnv("LOCAL_DJ_FILE_MANAGER", env.off);
+        bus.disconnect();
+        daemon.kill();
+      }
+    },
+  );
 });
 
 describe("tracks", () => {

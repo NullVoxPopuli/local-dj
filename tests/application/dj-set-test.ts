@@ -62,6 +62,18 @@ module("Application | a DJ set", function (hooks) {
     assert.true(currentURL().includes("q=bravo"), "the search is in the URL");
   });
 
+  test("a song shows on disk, or Preview says why it cannot", async function (assert) {
+    await visit("/");
+
+    await click("[aria-label='Show Alpha on disk']");
+    assert
+      .dom("[data-test-disk-error]")
+      .includesText("The file manager is off.", "the test server has no file manager");
+
+    await click("[data-test-disk-error] button");
+    assert.dom("[data-test-disk-error]").doesNotExist();
+  });
+
   test("the library filters by a BPM range and a time range", async function (assert) {
     await visit("/");
 

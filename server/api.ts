@@ -5,6 +5,7 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 
+import { NoFileManager, showInFileManager } from "./file-manager.ts";
 import { chooseFolder, choosePlaylistFile, NoFolderDialog } from "./folder-dialog.ts";
 import { type Folder, type Library, LibraryError, type LiveEntry, type Track } from "./library.ts";
 import { waveformOf } from "./waveform.ts";
@@ -158,7 +159,11 @@ export function createApp(
 
   api.onError((error, c) => {
     const status =
-      error instanceof LibraryError ? error.status : error instanceof NoFolderDialog ? 501 : 500;
+      error instanceof LibraryError
+        ? error.status
+        : error instanceof NoFolderDialog || error instanceof NoFileManager
+          ? 501
+          : 500;
 
     if (status === 500) console.error(error);
 
@@ -251,6 +256,15 @@ export function createApp(
       200,
       { "Content-Type": JSON_API },
     );
+  });
+
+  /**
+   * The file manager opens on the computer that runs the server, as the file dialogs do.
+   */
+  api.post("/tracks/:id/show-on-disk", async (c) => {
+    await showInFileManager(library.track(c.req.param("id")).path);
+
+    return c.json({ data: null }, 200, { "Content-Type": JSON_API });
   });
 
   api.get("/tracks/:id/waveform", async (c) => {
