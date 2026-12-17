@@ -4,6 +4,11 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+patchedDependencies:
+  ember-primitives@0.68.1:
+    hash: 47e97ac99872b4e416a9f42b56bb69b17680b50636d1d86b5cb0aa636b32f6d1
+    path: patches/ember-primitives@0.68.1.patch
+
 importers:
 
   .:
@@ -40,7 +45,7 @@ importers:
         version: 4.3.0(@babel/core@8.1.8)
       ember-primitives:
         specifier: ^0.68.1
-        version: 0.68.1(@babel/core@8.1.8)(@ember/test-helpers@5.8.1(@babel/core@8.1.8))(@ember/test-waiters@4.1.2)(@glimmer/component@2.2.1)(@glint/template@1.11.2)(ember-modifier@4.3.0(@babel/core@8.1.8))(ember-resources@7.1.0(@glimmer/component@2.2.1)(@glint/template@1.11.2))
+        version: 0.68.1(patch_hash=47e97ac99872b4e416a9f42b56bb69b17680b50636d1d86b5cb0aa636b32f6d1)(@babel/core@8.1.8)(@ember/test-helpers@5.8.1(@babel/core@8.1.8))(@ember/test-waiters@4.1.2)(@glimmer/component@2.2.1)(@glint/template@1.11.2)(ember-modifier@4.3.0(@babel/core@8.1.8))(ember-resources@7.1.0(@glimmer/component@2.2.1)(@glint/template@1.11.2))
       ember-resources:
         specifier: ^7.1.0
         version: 7.1.0(@glimmer/component@2.2.1)(@glint/template@1.11.2)
@@ -9466,7 +9471,7 @@ snapshots:
       - '@babel/core'
       - supports-color
 
-  ember-primitives@0.68.1(@babel/core@8.1.8)(@ember/test-helpers@5.8.1(@babel/core@8.1.8))(@ember/test-waiters@4.1.2)(@glimmer/component@2.2.1)(@glint/template@1.11.2)(ember-modifier@4.3.0(@babel/core@8.1.8))(ember-resources@7.1.0(@glimmer/component@2.2.1)(@glint/template@1.11.2)):
+  ember-primitives@0.68.1(patch_hash=47e97ac99872b4e416a9f42b56bb69b17680b50636d1d86b5cb0aa636b32f6d1)(@babel/core@8.1.8)(@ember/test-helpers@5.8.1(@babel/core@8.1.8))(@ember/test-waiters@4.1.2)(@glimmer/component@2.2.1)(@glint/template@1.11.2)(ember-modifier@4.3.0(@babel/core@8.1.8))(ember-resources@7.1.0(@glimmer/component@2.2.1)(@glint/template@1.11.2)):
     dependencies:
       '@babel/runtime': 7.29.20
       '@ember/test-waiters': 4.1.2
@@ -11121,7 +11126,7 @@ snapshots:
       decorator-transforms: 2.4.0(@babel/core@8.1.8)
       ember-mobile-menu: 6.1.0(@babel/core@8.1.8)(@ember/test-helpers@5.8.1(@babel/core@8.1.8))(@glint/template@1.11.2)(ember-resources@7.1.0(@glimmer/component@2.2.1)(@glint/template@1.11.2))(ember-source@7.4.2(@glimmer/component@2.2.1))
       ember-modifier: 4.3.0(@babel/core@8.1.8)
-      ember-primitives: 0.68.1(@babel/core@8.1.8)(@ember/test-helpers@5.8.1(@babel/core@8.1.8))(@ember/test-waiters@4.1.2)(@glimmer/component@2.2.1)(@glint/template@1.11.2)(ember-modifier@4.3.0(@babel/core@8.1.8))(ember-resources@7.1.0(@glimmer/component@2.2.1)(@glint/template@1.11.2))
+      ember-primitives: 0.68.1(patch_hash=47e97ac99872b4e416a9f42b56bb69b17680b50636d1d86b5cb0aa636b32f6d1)(@babel/core@8.1.8)(@ember/test-helpers@5.8.1(@babel/core@8.1.8))(@ember/test-waiters@4.1.2)(@glimmer/component@2.2.1)(@glint/template@1.11.2)(ember-modifier@4.3.0(@babel/core@8.1.8))(ember-resources@7.1.0(@glimmer/component@2.2.1)(@glint/template@1.11.2))
       ember-resources: 7.1.0(@glimmer/component@2.2.1)(@glint/template@1.11.2)
       reactiveweb: 1.9.4(@babel/core@8.1.8)(@ember/test-waiters@4.1.2)(@glimmer/component@2.2.1)(@glint/template@1.11.2)
       tabster: 8.9.0

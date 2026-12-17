@@ -1,11 +1,20 @@
 import { Header } from "nvp.ui/header";
 import { Shell } from "nvp.ui/shell";
 import { ThemeToggle } from "nvp.ui/theme-toggle";
+import { Window } from "nvp.ui/window";
+import { WindowContainer } from "nvp.ui/window-container";
 
 import { Library } from "#app/components/library.gts";
 import { LibraryFolders } from "#app/components/library-folders.gts";
 import { LiveList } from "#app/components/live-list.gts";
 import { NowPlaying } from "#app/components/now-playing.gts";
+
+/**
+ * The saved layout knows each window by its index here, so keep this order.
+ * Each new window splits the one before it along its longer side:
+ * Preview on the left, Live on the right, and Now Playing under Live.
+ */
+const panes = Object.freeze(["preview", "live", "now-playing"] as const);
 
 <template>
   {{! Shell keeps the theme class on <body> in step with the ThemeToggle. }}
@@ -21,11 +30,21 @@ import { NowPlaying } from "#app/components/now-playing.gts";
         </:right>
       </Header>
 
-      <main class="main">
-        <NowPlaying class="now-playing" />
-        <Library class="preview" />
-        <LiveList class="live" />
-      </main>
+      <WindowContainer class="windows" @windows={{panes}} @storageKey="local-dj/layout" as |pane|>
+        {{#if (eq pane "preview")}}
+          <Window @title="Preview" @decorations={{false}}>
+            <Library />
+          </Window>
+        {{else if (eq pane "live")}}
+          <Window @title="Live" @decorations={{false}}>
+            <LiveList />
+          </Window>
+        {{else}}
+          <Window @title="Now Playing" @decorations={{false}} @size={{30}}>
+            <NowPlaying />
+          </Window>
+        {{/if}}
+      </WindowContainer>
     </div>
   </Shell>
 
@@ -43,44 +62,9 @@ import { NowPlaying } from "#app/components/now-playing.gts";
       font-size: 1.25rem;
     }
 
-    .main {
+    .windows {
       flex: 1;
       min-block-size: 0;
-      display: grid;
-      grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-      grid-template-rows: auto minmax(0, 1fr);
-      grid-template-areas:
-        "now-playing now-playing"
-        "preview live";
-      gap: var(--gap-4);
-      padding: var(--padding-4);
-    }
-
-    .now-playing {
-      grid-area: now-playing;
-    }
-
-    .preview {
-      grid-area: preview;
-    }
-
-    .live {
-      grid-area: live;
-    }
-
-    @media (width < 60rem) {
-      .app {
-        block-size: auto;
-      }
-
-      .main {
-        grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: auto;
-        grid-template-areas:
-          "now-playing"
-          "live"
-          "preview";
-      }
     }
   </style>
 </template>

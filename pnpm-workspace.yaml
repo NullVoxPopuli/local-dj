@@ -1,0 +1,2 @@
+patchedDependencies:
+  ember-primitives@0.68.1: patches/ember-primitives@0.68.1.patch
