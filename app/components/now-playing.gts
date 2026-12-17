@@ -70,21 +70,24 @@ export class NowPlaying extends Component<{ Element: HTMLElement }> {
       .layout {
         --art-size: max(3.5rem, min(100cqb - 1rem, 50cqi));
         --seek-time-size: max(0.875rem, min(5cqb, 1.6cqi));
-        --waveform-height: max(2.5rem, min(25cqb, 10cqi));
 
         display: grid;
         grid-template-columns: var(--art-size) minmax(0, 1fr);
+
+        /**
+         * The waveform takes all the height under the title.
+         */
+        grid-template-rows: auto minmax(2.5rem, 1fr);
         grid-template-areas:
           "art song"
           "art progress";
-        align-content: center;
-        align-items: center;
         gap: max(0.25rem, 3cqb) max(0.75rem, 2.5cqi);
         block-size: 100%;
       }
 
       .art {
         grid-area: art;
+        align-self: center;
         display: grid;
         place-items: center;
         inline-size: var(--art-size);
@@ -103,7 +106,6 @@ export class NowPlaying extends Component<{ Element: HTMLElement }> {
 
       .song {
         grid-area: song;
-        align-self: end;
         min-inline-size: 0;
       }
 
@@ -127,7 +129,6 @@ export class NowPlaying extends Component<{ Element: HTMLElement }> {
 
       .progress {
         grid-area: progress;
-        align-self: start;
       }
 
       /**
@@ -135,11 +136,11 @@ export class NowPlaying extends Component<{ Element: HTMLElement }> {
        */
       @container (aspect-ratio < 4 / 5) {
         .layout {
-          --art-size: max(4rem, min(60cqb, 90cqi));
+          --art-size: max(4rem, min(45cqb, 90cqi));
           --seek-time-size: max(0.875rem, min(2.5cqb, 4cqi));
-          --waveform-height: max(3rem, min(12cqb, 25cqi));
 
           grid-template-columns: minmax(0, 1fr);
+          grid-template-rows: auto auto minmax(3rem, 1fr);
           grid-template-areas:
             "art"
             "song"

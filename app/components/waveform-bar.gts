@@ -120,82 +120,118 @@ export class WaveformBar extends Component<Signature> {
 
   <template>
     <div class="waveform-bar" ...attributes>
-      <span class="time" data-test-elapsed>{{formatTime this.position}}</span>
+      <div class="row">
+        <span class="time elapsed" data-test-elapsed>{{formatTime this.position}}</span>
 
-      <div
-        class="wave"
-        role="slider"
-        tabindex={{if @deck.track "0" "-1"}}
-        aria-label={{@label}}
-        aria-disabled={{if @deck.track "false" "true"}}
-        aria-valuemin="0"
-        aria-valuemax={{@deck.duration}}
-        aria-valuenow={{this.position}}
-        aria-valuetext="{{formatTime this.position}} of {{formatTime @deck.duration}}"
-        style={{this.style}}
-        data-test-waveform
-        {{on "pointerdown" this.press}}
-        {{on "pointermove" this.move}}
-        {{on "pointerup" this.release}}
-        {{on "keydown" this.key}}
-      >
-        {{#if @deck.track}}
-          <Request @query={{findWaveform @deck.track}}>
-            <:loading><span class="line"></span></:loading>
-            <:content as |result|>
-              {{#let (barsOf result.data) as |bars|}}
-                <svg
-                  class="shape"
-                  viewBox="0 0 1000 100"
-                  preserveAspectRatio="none"
-                  aria-hidden="true"
-                >
-                  {{#each bars as |bar|}}
-                    <rect
-                      x={{bar.x}}
-                      y={{bar.y}}
-                      width="0.8"
-                      height={{bar.height}}
-                      fill={{bar.color}}
-                    />
-                  {{/each}}
-                </svg>
-                <svg
-                  class="shape played"
-                  data-test-played
-                  viewBox="0 0 1000 100"
-                  preserveAspectRatio="none"
-                  aria-hidden="true"
-                >
-                  {{#each bars as |bar|}}
-                    <rect
-                      x={{bar.x}}
-                      y={{bar.y}}
-                      width="0.8"
-                      height={{bar.height}}
-                      fill={{bar.color}}
-                    />
-                  {{/each}}
-                </svg>
-              {{/let}}
-            </:content>
-            <:error><span class="line"></span></:error>
-          </Request>
-        {{else}}
-          <span class="line"></span>
-        {{/if}}
-        <span class="playhead" aria-hidden="true"></span>
+        <div
+          class="wave"
+          role="slider"
+          tabindex={{if @deck.track "0" "-1"}}
+          aria-label={{@label}}
+          aria-disabled={{if @deck.track "false" "true"}}
+          aria-valuemin="0"
+          aria-valuemax={{@deck.duration}}
+          aria-valuenow={{this.position}}
+          aria-valuetext="{{formatTime this.position}} of {{formatTime @deck.duration}}"
+          style={{this.style}}
+          data-test-waveform
+          {{on "pointerdown" this.press}}
+          {{on "pointermove" this.move}}
+          {{on "pointerup" this.release}}
+          {{on "keydown" this.key}}
+        >
+          {{#if @deck.track}}
+            <Request @query={{findWaveform @deck.track}}>
+              <:loading><span class="line"></span></:loading>
+              <:content as |result|>
+                {{#let (barsOf result.data) as |bars|}}
+                  <svg
+                    class="shape"
+                    viewBox="0 0 1000 100"
+                    preserveAspectRatio="none"
+                    aria-hidden="true"
+                  >
+                    {{#each bars as |bar|}}
+                      <rect
+                        x={{bar.x}}
+                        y={{bar.y}}
+                        width="0.8"
+                        height={{bar.height}}
+                        fill={{bar.color}}
+                      />
+                    {{/each}}
+                  </svg>
+                  <svg
+                    class="shape played"
+                    data-test-played
+                    viewBox="0 0 1000 100"
+                    preserveAspectRatio="none"
+                    aria-hidden="true"
+                  >
+                    {{#each bars as |bar|}}
+                      <rect
+                        x={{bar.x}}
+                        y={{bar.y}}
+                        width="0.8"
+                        height={{bar.height}}
+                        fill={{bar.color}}
+                      />
+                    {{/each}}
+                  </svg>
+                {{/let}}
+              </:content>
+              <:error><span class="line"></span></:error>
+            </Request>
+          {{else}}
+            <span class="line"></span>
+          {{/if}}
+          <span class="playhead" aria-hidden="true"></span>
+        </div>
+
+        <span class="time remaining" data-test-remaining>{{this.remaining}}</span>
       </div>
-
-      <span class="time" data-test-remaining>{{this.remaining}}</span>
     </div>
 
     <style scoped>
+      /**
+       * The bar fills the space its parent gives it, so a player decides the waveform's height.
+       */
       .waveform-bar {
+        block-size: 100%;
+        min-block-size: 2.5rem;
+        container-type: inline-size;
+      }
+
+      .row {
         display: grid;
         grid-template-columns: auto minmax(0, 1fr) auto;
+        grid-template-areas: "elapsed wave remaining";
         align-items: center;
         gap: var(--gap-3);
+        block-size: 100%;
+      }
+
+      .elapsed {
+        grid-area: elapsed;
+      }
+
+      .remaining {
+        grid-area: remaining;
+      }
+
+      /**
+       * A narrow bar gives the waveform the full width, with the times under it.
+       */
+      @container (width < 40rem) {
+        .row {
+          grid-template-columns: auto auto;
+          grid-template-rows: minmax(0, 1fr) auto;
+          grid-template-areas:
+            "wave wave"
+            "elapsed remaining";
+          justify-content: space-between;
+          gap: var(--gap-1);
+        }
       }
 
       .time {
@@ -204,13 +240,14 @@ export class WaveformBar extends Component<Signature> {
         min-inline-size: 3.5em;
       }
 
-      .time:last-child {
+      .remaining {
         text-align: end;
       }
 
       .wave {
+        grid-area: wave;
         position: relative;
-        block-size: var(--waveform-height, 3rem);
+        block-size: 100%;
         cursor: pointer;
         touch-action: none;
         border-radius: var(--radius);
