@@ -7,6 +7,7 @@ import { streamSSE } from "hono/streaming";
 
 import { chooseFolder, NoFolderDialog } from "./folder-dialog.ts";
 import { type Folder, type Library, LibraryError, type LiveEntry, type Track } from "./library.ts";
+import { waveformOf } from "./waveform.ts";
 
 import type { DeckState } from "./deck.ts";
 import type { Decks } from "./decks.ts";
@@ -182,6 +183,15 @@ export function createApp(
       200,
       { "Content-Type": JSON_API },
     );
+  });
+
+  api.get("/tracks/:id/waveform", async (c) => {
+    const track = library.track(c.req.param("id"));
+    const waveform = await waveformOf(track, library.waveformDirectory);
+
+    return c.json({ data: { type: "waveform", id: track.id, attributes: waveform } }, 200, {
+      "Content-Type": JSON_API,
+    });
   });
 
   api.get("/tracks/:id/art", async (c) => {

@@ -1,7 +1,7 @@
 import { withReactiveResponse } from "@warp-drive/core/request";
 import { buildQueryParams, filterEmpty } from "@warp-drive/utilities";
 
-import type { Track } from "#app/data/schemas.ts";
+import type { Track, Waveform } from "#app/data/schemas.ts";
 
 export type TracksQuery = {
   q?: string | undefined;
@@ -22,4 +22,15 @@ export function queryTracks(query: TracksQuery) {
 
 export function artURL(track: Track) {
   return track.hasArt ? `/api/tracks/${track.id}/art` : undefined;
+}
+
+/**
+ * The server makes it on the first request, so the first one for a song can take a moment.
+ * The store caches the response by its URL.
+ */
+export function findWaveform(track: Track) {
+  return withReactiveResponse<Waveform>({
+    url: `/api/tracks/${track.id}/waveform`,
+    method: "GET",
+  });
 }

@@ -8,6 +8,7 @@ import {
   LiveEntrySchema,
   OutputSchema,
   TrackSchema,
+  WaveformSchema,
 } from "#app/data/schemas.ts";
 
 import type { Store as BaseStore } from "@warp-drive/core";
@@ -69,7 +70,14 @@ const Store = useRecommendedStore({
   cache: JSONAPICache,
   policy,
   handlers: [JSONAPIHeaders],
-  schemas: [TrackSchema, LiveEntrySchema, LibraryFolderSchema, DeckSchema, OutputSchema],
+  schemas: [
+    TrackSchema,
+    LiveEntrySchema,
+    LibraryFolderSchema,
+    DeckSchema,
+    OutputSchema,
+    WaveformSchema,
+  ],
 });
 
 type Store = InstanceType<typeof Store>;

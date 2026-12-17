@@ -124,3 +124,27 @@ export interface Output {
   description: string;
   [Type]: "output";
 }
+
+export const WaveformSchema = withDefaults({
+  type: "waveform",
+  fields: [
+    { kind: "field", name: "peaks" },
+    { kind: "field", name: "colors" },
+  ],
+});
+
+/**
+ * The shape of a song in 1000 slices, made on the server. The id is the track id.
+ */
+export interface Waveform {
+  id: string;
+  /**
+   * The loudest sample of each slice, from 0 to 255.
+   */
+  peaks: number[];
+  /**
+   * `#rrggbb` for each slice: red for bass, green for mids, blue for highs.
+   */
+  colors: string[];
+  [Type]: "waveform";
+}

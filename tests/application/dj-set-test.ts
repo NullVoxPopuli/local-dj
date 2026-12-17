@@ -1,4 +1,12 @@
-import { click, currentURL, fillIn, visit, waitUntil } from "@ember/test-helpers";
+import {
+  click,
+  currentURL,
+  fillIn,
+  triggerKeyEvent,
+  visit,
+  waitFor,
+  waitUntil,
+} from "@ember/test-helpers";
 import { module, test } from "qunit";
 import { setupApplicationTest } from "ember-qunit";
 
@@ -60,6 +68,25 @@ module("Application | a DJ set", function (hooks) {
     assert
       .dom("[aria-label='Move Bravo up']")
       .hasAttribute("aria-disabled", "", "the first queued song cannot go above the playing song");
+
+    await waitFor("[data-test-waveform] svg rect");
+    assert.strictEqual(
+      document.querySelectorAll("[data-test-waveform] [data-test-played] rect").length,
+      1000,
+      "the color waveform of the playing song",
+    );
+
+    await triggerKeyEvent("[data-test-waveform]", "keydown", "End");
+    await waitUntil(
+      () =>
+        Number(document.querySelector("[data-test-waveform]")?.getAttribute("aria-valuenow")) > 50,
+      { timeout: 5000 },
+    );
+    assert.true(
+      Number(document.querySelector("[data-test-waveform]")?.getAttribute("aria-valuenow")) > 50,
+      "End seeks near the end of the 60 second song",
+    );
+    await triggerKeyEvent("[data-test-waveform]", "keydown", "Home");
 
     await click("[aria-label='Move Charlie up']");
     assert.deepEqual(liveEntries(), ["Alpha:playing", "Charlie:queued", "Bravo:queued"]);

@@ -236,6 +236,15 @@ describe("tracks", () => {
     );
   });
 
+  test("serves a color waveform for a track", async () => {
+    const tracks = (await call<Resource[]>("GET", "/tracks?q=alpha")).json.data;
+    const { status, json } = await call("GET", `/tracks/${tracks[0]?.id}/waveform`);
+
+    assert.equal(status, 200);
+    assert.equal(json.data.type, "waveform");
+    assert.equal((json.data.attributes.peaks as number[]).length, 1000);
+  });
+
   test("refuses an unknown sort field", async () => {
     const { status } = await call<Resource[]>("GET", "/tracks?sort=path");
 

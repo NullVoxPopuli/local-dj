@@ -4,7 +4,7 @@ import { service } from "@ember/service";
 import { artURL } from "#app/builders/tracks.ts";
 import MusicIcon from "~icons/material-symbols/music-note";
 
-import { SeekBar } from "./seek-bar.gts";
+import { WaveformBar } from "./waveform-bar.gts";
 
 import type DecksService from "#app/services/decks.ts";
 
@@ -53,7 +53,7 @@ export class NowPlaying extends Component<{ Element: HTMLElement }> {
           {{/if}}
         </div>
 
-        <SeekBar class="progress" @deck={{this.deck}} @label="Song position" />
+        <WaveformBar class="progress" @deck={{this.deck}} @label="Song position" />
       </div>
     </section>
 
@@ -70,6 +70,7 @@ export class NowPlaying extends Component<{ Element: HTMLElement }> {
       .layout {
         --art-size: max(3.5rem, min(100cqb - 1rem, 50cqi));
         --seek-time-size: max(0.875rem, min(5cqb, 1.6cqi));
+        --waveform-height: max(2.5rem, min(25cqb, 10cqi));
 
         display: grid;
         grid-template-columns: var(--art-size) minmax(0, 1fr);
@@ -136,6 +137,7 @@ export class NowPlaying extends Component<{ Element: HTMLElement }> {
         .layout {
           --art-size: max(4rem, min(60cqb, 90cqi));
           --seek-time-size: max(0.875rem, min(2.5cqb, 4cqi));
+          --waveform-height: max(3rem, min(12cqb, 25cqi));
 
           grid-template-columns: minmax(0, 1fr);
           grid-template-areas:

@@ -62,8 +62,13 @@ function infoText(value: string) {
  * A short 8-bit mono sine tone, with title, artist and album in a RIFF INFO list,
  * so tests have real audio files with real tags.
  */
-export async function writeWav(path: string, tags: Tags, seconds = 1, frequency = 440) {
-  const sampleRate = 8000;
+export async function writeWav(
+  path: string,
+  tags: Tags,
+  seconds = 1,
+  frequency = 440,
+  sampleRate = 8000,
+) {
   const samples = Buffer.alloc(sampleRate * seconds);
 
   for (let index = 0; index < samples.length; index++) {

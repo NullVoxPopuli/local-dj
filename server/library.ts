@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { mkdir, readdir, readFile, rename, stat, writeFile } from "node:fs/promises";
-import { basename, extname, join, resolve } from "node:path";
+import { basename, dirname, extname, join, resolve } from "node:path";
 
 import { parseFile } from "music-metadata";
 
@@ -263,6 +263,13 @@ export class Library {
     });
 
     return this.#saving;
+  }
+
+  /**
+   * Where cached waveforms go, next to the state file.
+   */
+  get waveformDirectory() {
+    return join(dirname(this.#file), "waveforms");
   }
 
   get folders() {
