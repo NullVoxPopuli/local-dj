@@ -43,6 +43,34 @@ interface Pending {
   reject: (error: Error) => void;
 }
 
+interface MpvDevice {
+  name: string;
+  description: string;
+}
+
+/**
+ * The devices to offer, from mpv's `audio-device-list`.
+ *
+ * With PipeWire, mpv lists each device twice, as `pipewire/<sink>` and as `pulse/<sink>`,
+ * so the `pulse/` copy is hidden. With PipeWire or PulseAudio, the ALSA entries are
+ * mostly resampler and bridge plugins, so they are hidden too.
+ */
+export function visibleOutputs(list: MpvDevice[]): Output[] {
+  const pipewireSinks = new Set(
+    list
+      .filter((device) => device.name.startsWith("pipewire/"))
+      .map((device) => device.name.slice(9)),
+  );
+  const hasSoundServer = list.some((device) => /^(pipewire|pulse)\//.test(device.name));
+
+  return list
+    .filter((device) => !(hasSoundServer && device.name.startsWith("alsa")))
+    .filter(
+      (device) => !(device.name.startsWith("pulse/") && pipewireSinks.has(device.name.slice(6))),
+    )
+    .map((device) => ({ id: device.name, description: device.description }));
+}
+
 /**
  * Position updates go to the browsers at most this often.
  */
@@ -228,21 +256,9 @@ export class Deck extends EventEmitter<{ change: [DeckState]; ended: [] }> {
   }
 
   async outputs() {
-    const list = (await this.#command("get_property", "audio-device-list")) as {
-      name: string;
-      description: string;
-    }[];
+    const list = (await this.#command("get_property", "audio-device-list")) as MpvDevice[];
 
-    /**
-     * With PipeWire or PulseAudio, each real device is listed there too,
-     * and the ALSA entries are mostly resampler and bridge plugins.
-     */
-    const hasSoundServer = list.some((device) => /^(pipewire|pulse)\//.test(device.name));
-    const devices = hasSoundServer
-      ? list.filter((device) => !device.name.startsWith("alsa"))
-      : list;
-
-    return devices.map((device): Output => ({ id: device.name, description: device.description }));
+    return visibleOutputs(list);
   }
 
   close() {
