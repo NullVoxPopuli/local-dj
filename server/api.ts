@@ -11,6 +11,7 @@ import { waveformOf } from "./waveform.ts";
 
 import type { DeckState } from "./deck.ts";
 import type { Decks } from "./decks.ts";
+import type { Playlist } from "./playlists.ts";
 
 const JSON_API = "application/vnd.api+json";
 
@@ -75,6 +76,29 @@ function deckDocument(library: Library, state: DeckState) {
     },
     included: track ? [trackResource(track)] : [],
   };
+}
+
+function playlistResource(library: Library, playlist: Playlist) {
+  return {
+    type: "playlist",
+    id: playlist.id,
+    attributes: { name: playlist.name, missing: playlist.missing },
+    relationships: {
+      tracks: {
+        data: library.playlistTracks(playlist).map((track) => ({ type: "track", id: track.id })),
+      },
+    },
+  };
+}
+
+function playlistIncluded(library: Library, playlists: Playlist[]) {
+  const tracks = new Map<string, Track>();
+
+  for (const playlist of playlists) {
+    for (const track of library.playlistTracks(playlist)) tracks.set(track.id, track);
+  }
+
+  return Array.from(tracks.values(), trackResource);
 }
 
 function entryDocument(library: Library, entry: LiveEntry) {
@@ -226,6 +250,65 @@ export function createApp(
       "Content-Type": "audio/x-mpegurl; charset=utf-8",
       "Content-Disposition": `attachment; filename="local-dj-set-${date}.m3u8"`,
     });
+  });
+
+  api.get("/playlists", (c) => {
+    const playlists = library.playlists;
+
+    return c.json(
+      {
+        data: playlists.map((playlist) => playlistResource(library, playlist)),
+        included: playlistIncluded(library, playlists),
+      },
+      200,
+      { "Content-Type": JSON_API },
+    );
+  });
+
+  /**
+   * Imports the text of an M3U or M3U8 file. The browser reads the file, so it can come from any device.
+   */
+  api.post("/playlists", async (c) => {
+    const attributes = (await body(c.req.raw)).attributes ?? {};
+
+    if (typeof attributes.content !== "string") {
+      throw new LibraryError(422, "A playlist needs the text of an M3U or M3U8 file.");
+    }
+
+    const playlist = await library.importPlaylist(
+      typeof attributes.name === "string" ? attributes.name : "",
+      attributes.content,
+    );
+
+    return c.json(
+      {
+        data: playlistResource(library, playlist),
+        included: playlistIncluded(library, [playlist]),
+      },
+      201,
+      { "Content-Type": JSON_API },
+    );
+  });
+
+  api.delete("/playlists/:id", async (c) => {
+    await library.removePlaylist(c.req.param("id"));
+
+    return c.body(null, 204);
+  });
+
+  /**
+   * Adds every song of the playlist to the end of the Live list, in playlist order.
+   */
+  api.post("/playlists/:id/live", async (c) => {
+    const playlist = library.playlist(c.req.param("id"));
+
+    for (const track of library.playlistTracks(playlist)) {
+      await library.addEntry(track.id);
+    }
+
+    decks.emit("live");
+
+    return c.json({ data: playlistResource(library, playlist) }, 200, { "Content-Type": JSON_API });
   });
 
   api.get("/live-entries", (c) => {

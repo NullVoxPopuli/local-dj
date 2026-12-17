@@ -4,6 +4,8 @@ import { basename, dirname, extname, join, resolve } from "node:path";
 
 import { parseFile } from "music-metadata";
 
+import { matchEntries, parseM3U, type Playlist } from "./playlists.ts";
+
 export interface Folder {
   id: string;
   path: string;
@@ -55,6 +57,8 @@ interface SavedState {
    * The mpv audio device of each deck.
    */
   outputs?: { preview?: string; live?: string };
+  playlists?: Playlist[];
+  nextPlaylistId?: number;
 }
 
 export const PAGE_SIZE = 50;
@@ -421,6 +425,54 @@ export class Library {
 
   async setOutput(deck: "preview" | "live", outputId: string) {
     this.#state.outputs = Object.assign({}, this.#state.outputs, { [deck]: outputId });
+    await this.#save();
+  }
+
+  get playlists() {
+    return this.#state.playlists ?? [];
+  }
+
+  playlist(id: string) {
+    const playlist = this.playlists.find((candidate) => candidate.id === id);
+
+    if (!playlist) throw new LibraryError(404, `No playlist with id "${id}".`);
+
+    return playlist;
+  }
+
+  /**
+   * The songs of a playlist that are still in the library, in playlist order.
+   */
+  playlistTracks(playlist: Playlist) {
+    return playlist.trackIds
+      .map((id) => this.#tracks.get(id))
+      .filter((track): track is Track => Boolean(track));
+  }
+
+  async importPlaylist(name: string, content: string) {
+    const entries = parseM3U(content);
+
+    if (entries.length === 0) {
+      throw new LibraryError(422, "This file has no songs. local-dj reads M3U and M3U8 playlists.");
+    }
+
+    const id = String(this.#state.nextPlaylistId ?? 1);
+    const playlist: Playlist = Object.assign(
+      { id, name: name.trim() || `Playlist ${id}` },
+      matchEntries(entries, Array.from(this.#tracks.values())),
+    );
+
+    this.#state.nextPlaylistId = Number(id) + 1;
+    this.#state.playlists = this.playlists.concat(playlist);
+    await this.#save();
+
+    return playlist;
+  }
+
+  async removePlaylist(id: string) {
+    const playlist = this.playlist(id);
+
+    this.#state.playlists = this.playlists.filter((candidate) => candidate !== playlist);
     await this.#save();
   }
 

@@ -148,3 +148,31 @@ export interface Waveform {
   colors: string[];
   [Type]: "waveform";
 }
+
+export const PlaylistSchema = withDefaults({
+  type: "playlist",
+  fields: [
+    { kind: "field", name: "name" },
+    { kind: "field", name: "missing" },
+    {
+      kind: "hasMany",
+      name: "tracks",
+      type: "track",
+      options: { async: false, inverse: null, linksMode: true },
+    },
+  ],
+});
+
+/**
+ * A playlist file that the DJ loaded, matched to songs in the library.
+ */
+export interface Playlist {
+  id: string;
+  name: string;
+  /**
+   * Entries with no song in the library, as the file names them.
+   */
+  missing: string[];
+  tracks: Track[];
+  [Type]: "playlist";
+}

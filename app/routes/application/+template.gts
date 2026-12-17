@@ -2,29 +2,9 @@ import { GitHubButton } from "nvp.ui/github-button";
 import { Header } from "nvp.ui/header";
 import { Shell } from "nvp.ui/shell";
 import { ThemeToggle } from "nvp.ui/theme-toggle";
-import { Window } from "nvp.ui/window";
-import { WindowContainer } from "nvp.ui/window-container";
 
-import { Library } from "#app/components/library.gts";
 import { LibraryFolders } from "#app/components/library-folders.gts";
-import { LiveList } from "#app/components/live-list.gts";
-import { NowPlaying } from "#app/components/now-playing.gts";
-
-/**
- * The saved layout knows each window by its index here, so keep this order.
- */
-const panes = Object.freeze(["preview", "live", "now-playing"] as const);
-
-/**
- * Now Playing across the top, Preview and Live side by side below it.
- * The numbers are indexes in `panes`.
- */
-const defaultLayout = {
-  orientation: "vertical",
-  sizes: [18, 82],
-  first: 2,
-  second: { orientation: "horizontal", sizes: [55, 45], first: 0, second: 1 },
-} as const;
+import { Workspace } from "#app/components/workspace.gts";
 
 <template>
   {{! Shell keeps the theme class on <body> in step with the ThemeToggle. }}
@@ -41,27 +21,7 @@ const defaultLayout = {
         </:right>
       </Header>
 
-      <WindowContainer
-        class="windows"
-        @windows={{panes}}
-        @storageKey="local-dj/layout"
-        @defaultLayout={{defaultLayout}}
-        as |pane|
-      >
-        {{#if (eq pane "preview")}}
-          <Window @title="Preview" @decorations={{false}}>
-            <Library />
-          </Window>
-        {{else if (eq pane "live")}}
-          <Window @title="Live" @decorations={{false}}>
-            <LiveList />
-          </Window>
-        {{else}}
-          <Window @title="Now Playing" @decorations={{false}}>
-            <NowPlaying />
-          </Window>
-        {{/if}}
-      </WindowContainer>
+      <Workspace class="windows" />
     </div>
   </Shell>
 

@@ -2,6 +2,7 @@ import {
   click,
   currentURL,
   fillIn,
+  triggerEvent,
   triggerKeyEvent,
   visit,
   waitFor,
@@ -145,5 +146,49 @@ module("Application | a DJ set", function (hooks) {
 
     await click("[aria-label='Stop the preview']");
     assert.dom("[data-test-preview-player]").includesText("Nothing to preview");
+  });
+
+  test("a playlist file opens in its own window, next to the library", async function (assert) {
+    await visit("/");
+
+    const before = liveEntries().length;
+    const content = [
+      "#EXTM3U",
+      "#EXTINF:90,Yan - Bravo",
+      "/another/computer/bravo.wav",
+      "#EXTINF:60,Zed - Alpha",
+      "alpha.wav",
+      "#EXTINF:5,Nobody - Missing",
+      "missing.mp3",
+    ].join("\n");
+
+    await triggerEvent("[data-test-load-playlist]", "change", {
+      files: [new File([content], "Warm up.m3u8")],
+    });
+    await waitFor("[data-test-playlist]");
+
+    assert.dom("[data-test-playlist]").hasAttribute("aria-label", "Playlist Warm up");
+    assert.dom("[data-test-preview-player]").exists("the library window is still open");
+    assert.deepEqual(
+      Array.from(
+        document.querySelectorAll("[data-test-playlist-song] button[aria-pressed]"),
+        (button) => button.getAttribute("aria-label"),
+      ),
+      ["Preview: Bravo", "Preview: Alpha"],
+      "matched by the end of the path, in playlist order",
+    );
+    assert.strictEqual(document.querySelectorAll("[data-test-playlist-song]").length, 2);
+    assert.dom("[data-test-playlist]").includesText("1 song not in the library");
+
+    await click("[data-test-add-all]");
+    await waitUntil(() => liveEntries().length === before + 2, { timeout: 5000 });
+    assert.deepEqual(
+      liveEntries().slice(before),
+      ["Bravo:queued", "Alpha:queued"],
+      "in playlist order",
+    );
+
+    await click("[aria-label='Close the playlist Warm up']");
+    assert.dom("[data-test-playlist]").doesNotExist("closing the window unloads the playlist");
   });
 });

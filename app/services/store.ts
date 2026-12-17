@@ -7,6 +7,7 @@ import {
   LibraryFolderSchema,
   LiveEntrySchema,
   OutputSchema,
+  PlaylistSchema,
   TrackSchema,
   WaveformSchema,
 } from "#app/data/schemas.ts";
@@ -77,6 +78,7 @@ const Store = useRecommendedStore({
     DeckSchema,
     OutputSchema,
     WaveformSchema,
+    PlaylistSchema,
   ],
 });
 

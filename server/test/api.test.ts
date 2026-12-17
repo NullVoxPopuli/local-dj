@@ -510,3 +510,64 @@ describe("decks", () => {
     assert.match(text, /"id":"live"/);
   });
 });
+
+describe("playlists", () => {
+  test("an M3U playlist matches songs by path, by the end of the path, and by its #EXTINF label", async () => {
+    const content = [
+      "#EXTM3U",
+      "#EXTINF:10,Zed - Alpha",
+      join(musicFolder, "a.wav"),
+      "#EXTINF:20,Yan - Bravo",
+      "C:\\Users\\dj\\Music\\nested\\b.wav",
+      "#EXTINF:30,Xu - Charlie",
+      "https://example.com/stream/charlie.mp3",
+      "#EXTINF:99,Nobody - Not Here",
+      "/elsewhere/not-here.flac",
+    ].join("\r\n");
+
+    const { status, json } = await call("POST", "/playlists", {
+      type: "playlist",
+      attributes: { name: "Friday set", content },
+    });
+
+    assert.equal(status, 201);
+    assert.equal(json.data.attributes.name, "Friday set");
+    assert.deepEqual(json.data.attributes.missing, ["Nobody - Not Here"]);
+    assert.deepEqual(
+      json.included.map((track) => track.attributes.title),
+      ["Alpha", "Bravo", "Charlie"],
+    );
+  });
+
+  test("a file with no songs is refused", async () => {
+    const { status } = await call("POST", "/playlists", {
+      type: "playlist",
+      attributes: { name: "empty", content: "#EXTM3U\n" },
+    });
+
+    assert.equal(status, 422);
+  });
+
+  test("a playlist goes to the end of Live, in its order", async () => {
+    const [playlist] = (await call<Resource[]>("GET", "/playlists")).json.data;
+    const before = (await liveOrder()).length;
+
+    await call("POST", `/playlists/${playlist?.id}/live`);
+
+    const { json } = await call<Resource[]>("GET", "/live-entries");
+    const titles = json.data.slice(before).map((entry) => {
+      const trackId = entry.relationships?.track?.data?.id;
+
+      return json.included.find((track) => track.id === trackId)?.attributes.title;
+    });
+
+    assert.deepEqual(titles, ["Alpha", "Bravo", "Charlie"]);
+  });
+
+  test("a playlist can be removed", async () => {
+    const [playlist] = (await call<Resource[]>("GET", "/playlists")).json.data;
+
+    assert.equal((await call("DELETE", `/playlists/${playlist?.id}`)).status, 204);
+    assert.equal((await call<Resource[]>("GET", "/playlists")).json.data.length, 0);
+  });
+});
