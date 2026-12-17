@@ -403,11 +403,14 @@ export class Library extends Component<{ Element: HTMLElement }> {
     </section>
 
     <style scoped>
+      /**
+       * As tall as the window, so only the list scrolls, and the footer is at the bottom.
+       */
       .library {
         container-type: inline-size;
         display: flex;
         flex-direction: column;
-        min-block-size: 0;
+        block-size: 100%;
       }
 
       .panel-header {
@@ -509,10 +512,13 @@ export class Library extends Component<{ Element: HTMLElement }> {
         border-color: var(--color-danger);
       }
 
+      /**
+       * In a short window, the list keeps a few rows, and the window scrolls instead.
+       */
       .list {
         flex: 1;
         overflow: auto;
-        min-block-size: 0;
+        min-block-size: 12rem;
       }
 
       .list-footer {
