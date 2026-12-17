@@ -9,3 +9,14 @@ body {
 svg {
   flex-shrink: 0;
 }
+
+/**
+ * Browsers give form controls their own small font, so buttons and links
+ * that sit side by side would have different text sizes.
+ */
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}

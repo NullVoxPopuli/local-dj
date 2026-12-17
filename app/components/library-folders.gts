@@ -187,9 +187,11 @@ export class LibraryFolders extends Component {
 
   <template>
     <Dialog as |d|>
-      <Button @onClick={{d.open}} {{d.focusOnClose}}>
-        <:start><LibraryIcon aria-hidden="true" /></:start>
-        <:default>Library folders</:default>
+      <Button class="open-button" @onClick={{d.open}} {{d.focusOnClose}}>
+        <span class="open-content">
+          <LibraryIcon class="open-icon" aria-hidden="true" />
+          <span class="open-label">Library folders</span>
+        </span>
       </Button>
 
       <d.Dialog @title="Library folders" closedby="any" class="library-folders">
@@ -273,6 +275,41 @@ export class LibraryFolders extends Component {
     </Dialog>
 
     <style scoped>
+      /**
+       * The same size as the icons of nvp.ui, so the header buttons have one height.
+       */
+      /**
+       * The icon and the label are the button's own grid items, so a hidden label leaves no gap.
+       */
+      .open-content {
+        display: contents;
+      }
+
+      .open-icon {
+        position: relative;
+        top: calc((1em - 1cap) / 2);
+        inline-size: 1em;
+        block-size: 1em;
+      }
+
+      /**
+       * On a narrow screen, the header button shows only its icon, and screen readers still read the label.
+       */
+      @media (width < 40rem) {
+        .open-button {
+          --button-padding-x: calc(var(--button-padding-y) + (var(--line-height) - 1em) / 2);
+        }
+
+        .open-label {
+          position: absolute;
+          inline-size: 1px;
+          block-size: 1px;
+          overflow: hidden;
+          clip-path: inset(50%);
+          white-space: nowrap;
+        }
+      }
+
       .library-folders {
         inline-size: min(40rem, 100vw - 2rem);
       }

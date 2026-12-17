@@ -1,3 +1,4 @@
+import { GitHubButton } from "nvp.ui/github-button";
 import { Header } from "nvp.ui/header";
 import { Shell } from "nvp.ui/shell";
 import { ThemeToggle } from "nvp.ui/theme-toggle";
@@ -35,6 +36,7 @@ const defaultLayout = {
         </:left>
         <:right>
           <LibraryFolders />
+          <GitHubButton @repo="NullVoxPopuli/local-dj"><span class="nvp__sr-only">local-dj on GitHub</span></GitHubButton>
           <ThemeToggle />
         </:right>
       </Header>
