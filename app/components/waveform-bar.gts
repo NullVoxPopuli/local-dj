@@ -199,15 +199,20 @@ export class WaveformBar extends Component<Signature> {
       .waveform-bar {
         block-size: 100%;
         min-block-size: 2.5rem;
-        container-type: inline-size;
       }
 
+      /**
+       * The times sit above the waveform, so the waveform always gets the full width.
+       */
       .row {
         display: grid;
-        grid-template-columns: auto minmax(0, 1fr) auto;
-        grid-template-areas: "elapsed wave remaining";
-        align-items: center;
-        gap: var(--gap-3);
+        grid-template-columns: auto auto;
+        grid-template-rows: auto minmax(0, 1fr);
+        grid-template-areas:
+          "elapsed remaining"
+          "wave wave";
+        justify-content: space-between;
+        gap: var(--gap-1);
         block-size: 100%;
       }
 
@@ -217,21 +222,6 @@ export class WaveformBar extends Component<Signature> {
 
       .remaining {
         grid-area: remaining;
-      }
-
-      /**
-       * A narrow bar gives the waveform the full width, with the times under it.
-       */
-      @container (width < 40rem) {
-        .row {
-          grid-template-columns: auto auto;
-          grid-template-rows: minmax(0, 1fr) auto;
-          grid-template-areas:
-            "wave wave"
-            "elapsed remaining";
-          justify-content: space-between;
-          gap: var(--gap-1);
-        }
       }
 
       .time {
