@@ -204,6 +204,30 @@ export function createApp(
     });
   });
 
+  /**
+   * The Live list as an extended M3U playlist, in set order, with the songs' paths on this computer.
+   */
+  api.get("/live-entries/playlist.m3u8", (c) => {
+    const lines = ["#EXTM3U", "#PLAYLIST:local-dj set"];
+
+    for (const entry of library.live) {
+      const track = library.findTrack(entry.trackId);
+
+      if (!track) continue;
+
+      const name = track.artist ? `${track.artist} - ${track.title}` : track.title;
+
+      lines.push(`#EXTINF:${Math.round(track.duration)},${name}`, track.path);
+    }
+
+    const date = new Date().toISOString().slice(0, 10);
+
+    return c.body(`${lines.join("\n")}\n`, 200, {
+      "Content-Type": "audio/x-mpegurl; charset=utf-8",
+      "Content-Disposition": `attachment; filename="local-dj-set-${date}.m3u8"`,
+    });
+  });
+
   api.get("/live-entries", (c) => {
     const trackIds = new Set(library.live.map((entry) => entry.trackId));
 

@@ -19,6 +19,7 @@ import { formatTime } from "#app/utils/time.ts";
 import DownIcon from "~icons/material-symbols/arrow-downward";
 import UpIcon from "~icons/material-symbols/arrow-upward";
 import CloseIcon from "~icons/material-symbols/close";
+import ExportIcon from "~icons/material-symbols/download";
 import PauseIcon from "~icons/material-symbols/pause";
 import NowIcon from "~icons/material-symbols/play-arrow";
 import NextIcon from "~icons/material-symbols/skip-next";
@@ -112,6 +113,16 @@ export class LiveList extends Component<{ Element: HTMLElement }> {
               <:start><NextIcon class="button-icon" aria-hidden="true" /></:start>
               <:default>Next</:default>
             </Button>
+            {{! A plain link, so the browser saves the file the server names. }}
+            <a
+              class="nvp__button export"
+              href="/api/live-entries/playlist.m3u8"
+              download
+              data-test-export-playlist
+            >
+              <span><ExportIcon class="button-icon" aria-hidden="true" /></span>
+              <span class="nvp__button__text">Export playlist</span>
+            </a>
           </div>
         </div>
         <OutputPicker @deck={{this.decks.live}} @label="Live output" />
@@ -212,7 +223,16 @@ export class LiveList extends Component<{ Element: HTMLElement }> {
 
       .transport {
         display: flex;
+        flex-wrap: wrap;
         gap: var(--gap-2);
+      }
+
+      /**
+       * A link in the look of a button.
+       */
+      .export {
+        color: inherit;
+        text-decoration: none;
       }
 
       .button-icon {

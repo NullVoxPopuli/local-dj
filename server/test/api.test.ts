@@ -364,6 +364,25 @@ describe("live entries", () => {
     assert.deepEqual(await liveOrder(), [`${ids.Charlie}:played`, `${ids.Alpha}:playing`]);
   });
 
+  test("the list exports as an M3U playlist in set order", async () => {
+    const response = await app.request("/api/live-entries/playlist.m3u8");
+    const lines = (await response.text()).trim().split("\n");
+
+    assert.equal(response.headers.get("content-type"), "audio/x-mpegurl; charset=utf-8");
+    assert.match(
+      response.headers.get("content-disposition") ?? "",
+      /^attachment; filename="local-dj-set-.*\.m3u8"$/,
+    );
+    assert.deepEqual(lines, [
+      "#EXTM3U",
+      "#PLAYLIST:local-dj set",
+      "#EXTINF:30,Xu - Charlie",
+      join(musicFolder, "c.wav"),
+      "#EXTINF:10,Zed - Alpha",
+      join(musicFolder, "a.wav"),
+    ]);
+  });
+
   test("the list is saved", async () => {
     const reopened = createApp(await Library.open(join(root, "data")), decks);
     const response = await reopened.request("/api/live-entries");

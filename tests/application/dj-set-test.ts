@@ -96,6 +96,18 @@ module("Application | a DJ set", function (hooks) {
     assert.deepEqual(liveEntries(), ["Alpha:played", "Charlie:playing", "Bravo:queued"]);
     assert.dom("[aria-label='Move Alpha down']").doesNotExist("a song that played cannot move");
 
+    const playlist = await (
+      await fetch(
+        document.querySelector<HTMLAnchorElement>("[data-test-export-playlist]")?.href ?? "",
+      )
+    ).text();
+
+    assert.deepEqual(
+      playlist.split("\n").filter((line) => line.startsWith("#EXTINF")),
+      ["#EXTINF:60,Zed - Alpha", "#EXTINF:120,Xu - Charlie", "#EXTINF:90,Yan - Bravo"],
+      "Export playlist downloads the set in order",
+    );
+
     await click("[aria-label='Remove Bravo from Live']");
     assert.deepEqual(liveEntries(), ["Alpha:played", "Charlie:playing"]);
   });
