@@ -215,9 +215,7 @@ export class Library extends Component<{ Element: HTMLElement }> {
       }
 
       input[type="search"] {
-        padding: var(--padding-2);
-        border-radius: var(--radius);
-        font: inherit;
+        min-block-size: 2.5rem;
       }
 
       .list {

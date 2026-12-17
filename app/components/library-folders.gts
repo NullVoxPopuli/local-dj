@@ -401,12 +401,6 @@ export class LibraryFolders extends Component {
       input {
         flex: 1;
         min-inline-size: 0;
-        padding: var(--padding-1) var(--padding-2);
-        border: var(--border-width) var(--border-style)
-          color-mix(in oklab, var(--color-page-background), var(--color-text) 25%);
-        border-radius: var(--radius);
-        background: color-mix(in oklab, var(--color-page-background), var(--color-text) 4%);
-        color: inherit;
         font: inherit;
         font-family: ui-monospace, monospace;
         font-size: 0.875rem;

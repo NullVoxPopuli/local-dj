@@ -90,8 +90,6 @@ export class OutputPicker extends Component<Signature> {
         flex: 1 1 12rem;
         min-inline-size: 0;
         max-inline-size: 100%;
-        padding: var(--padding-1) var(--padding-2);
-        border-radius: var(--radius);
       }
 
       .error {
