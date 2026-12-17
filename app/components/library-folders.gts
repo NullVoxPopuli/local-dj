@@ -16,6 +16,7 @@ import {
   queryLibraryFolders,
   removeLibraryFolder,
   scanLibraryFolder,
+  setLibraryFolderFilters,
 } from "#app/builders/library-folders.ts";
 import { messageOf, statusOf } from "#app/utils/request-error.ts";
 import AddFolderIcon from "~icons/material-symbols/create-new-folder-outline";
@@ -31,6 +32,13 @@ function hasNoDialog(error: unknown) {
   return statusOf(error) === 501;
 }
 
+/**
+ * A pattern per line in the form, a list in the folder.
+ */
+const lines = (value: unknown) => (typeof value === "string" ? value.split("\n") : []);
+const text = (patterns: string[] | undefined) => (patterns ?? []).join("\n");
+const join = (patterns: string[]) => patterns.join(", ");
+
 function scannedAt(folder: LibraryFolder) {
   return folder.scannedAt ? new Date(folder.scannedAt).toLocaleString() : "never";
 }
@@ -45,6 +53,22 @@ class FolderRow extends Component<{ Args: { folder: LibraryFolder } }> {
   }
 
   rescan = () => (this.scan = this.store.request(scanLibraryFolder(this.args.folder)));
+
+  /**
+   * Saving scans the folder again, so it shows as a scan.
+   */
+  saveFilters = (event: SubmitEvent) => {
+    event.preventDefault();
+
+    const { include, exclude } = dataFromEvent(event);
+
+    this.scan = this.store.request(
+      setLibraryFolderFilters(this.args.folder, {
+        include: lines(include),
+        exclude: lines(exclude),
+      }),
+    );
+  };
 
   remove = () => this.store.request(removeLibraryFolder(this.args.folder));
 
@@ -63,6 +87,12 @@ class FolderRow extends Component<{ Args: { folder: LibraryFolder } }> {
             {{scannedAt @folder}}
           {{/if}}
         </span>
+        {{#if @folder.include.length}}
+          <span class="patterns" data-test-include>Only: {{join @folder.include}}</span>
+        {{/if}}
+        {{#if @folder.exclude.length}}
+          <span class="patterns" data-test-exclude>Not: {{join @folder.exclude}}</span>
+        {{/if}}
       </span>
       <span class="actions">
         <Button
@@ -78,6 +108,31 @@ class FolderRow extends Component<{ Args: { folder: LibraryFolder } }> {
           @pendingLabel="Removing…"
         ><DeleteIcon class="button-icon" aria-hidden="true" /></InlineConfirmButton>
       </span>
+      <details class="filters">
+        <summary>Filters</summary>
+        <form class="filter-form" {{on "submit" this.saveFilters}} data-test-filters>
+          <p class="hint">Glob patterns, one per line, for paths inside this folder. A pattern with
+            no "/" matches the file name in any subfolder, such as
+            <code>*.flac</code>. Case does not matter.</p>
+          <label>
+            Include only
+            <textarea name="include" rows="2" placeholder="*.flac" spellcheck="false">{{text
+                @folder.include
+              }}</textarea>
+          </label>
+          <label>
+            Exclude
+            <textarea name="exclude" rows="2" placeholder="Samples/**" spellcheck="false">{{text
+                @folder.exclude
+              }}</textarea>
+          </label>
+          <Button
+            class="save"
+            type="submit"
+            @disabled={{if this.state.isLoading "Scanning now"}}
+          >Save and scan</Button>
+        </form>
+      </details>
       {{#if this.state.error}}
         <p class="error" role="alert">{{messageOf this.state.error}}</p>
       {{/if}}
@@ -132,6 +187,50 @@ class FolderRow extends Component<{ Args: { folder: LibraryFolder } }> {
         top: calc((1em - 1cap) / 2);
         inline-size: 1em;
         block-size: 1em;
+      }
+
+      .patterns {
+        font-family: ui-monospace, monospace;
+        font-size: 0.8125rem;
+        opacity: 0.75;
+        overflow-wrap: anywhere;
+      }
+
+      .filters {
+        grid-column: 1 / -1;
+      }
+
+      .filters summary {
+        cursor: pointer;
+        font-size: 0.875rem;
+      }
+
+      .filter-form {
+        display: grid;
+        gap: var(--gap-2);
+        padding-block-start: var(--padding-2);
+      }
+
+      .filter-form label {
+        display: grid;
+        gap: var(--gap-1);
+        font-size: 0.875rem;
+        font-weight: 600;
+      }
+
+      .filter-form textarea {
+        font-family: ui-monospace, monospace;
+        resize: vertical;
+      }
+
+      .save {
+        justify-self: start;
+      }
+
+      .hint {
+        margin: 0;
+        font-size: 0.8125rem;
+        opacity: 0.75;
       }
 
       .error {
@@ -198,7 +297,7 @@ export class LibraryFolders extends Component {
 
   <template>
     <Dialog as |d|>
-      <Button class="open-button" @onClick={{d.open}} {{d.focusOnClose}}>
+      <Button class="open-button" @onClick={{d.open}} {{d.focusOnClose}} data-test-library-folders>
         <span class="open-content">
           <LibraryIcon class="open-icon" aria-hidden="true" />
           <span class="open-label">Library folders</span>

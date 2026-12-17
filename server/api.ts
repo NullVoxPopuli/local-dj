@@ -7,7 +7,14 @@ import { streamSSE } from "hono/streaming";
 
 import { NoFileManager, showInFileManager } from "./file-manager.ts";
 import { chooseFolder, choosePlaylistFile, NoFolderDialog } from "./folder-dialog.ts";
-import { type Folder, type Library, LibraryError, type LiveEntry, type Track } from "./library.ts";
+import {
+  type Folder,
+  type FolderFilters,
+  type Library,
+  LibraryError,
+  type LiveEntry,
+  type Track,
+} from "./library.ts";
 import { waveformOf } from "./waveform.ts";
 
 import type { DeckState } from "./deck.ts";
@@ -35,6 +42,8 @@ function folderResource(library: Library, folder: Folder) {
       path: folder.path,
       trackCount: library.trackCount(folder.id),
       scannedAt: folder.scannedAt,
+      include: folder.include ?? [],
+      exclude: folder.exclude ?? [],
     },
   };
 }
@@ -141,6 +150,23 @@ interface ResourceBody {
   };
 }
 
+function patternsFrom(value: unknown, name: string) {
+  if (value === undefined) return undefined;
+
+  if (!Array.isArray(value) || !value.every((pattern) => typeof pattern === "string")) {
+    throw new LibraryError(422, `"${name}" must be a list of glob patterns.`);
+  }
+
+  return value;
+}
+
+function filtersFrom(attributes: Record<string, unknown> | undefined): FolderFilters {
+  return {
+    include: patternsFrom(attributes?.include, "include"),
+    exclude: patternsFrom(attributes?.exclude, "exclude"),
+  };
+}
+
 async function body(request: Request) {
   try {
     return ((await request.json()) as ResourceBody).data ?? {};
@@ -179,13 +205,14 @@ export function createApp(
   );
 
   api.post("/library-folders", async (c) => {
-    const path = (await body(c.req.raw)).attributes?.path;
+    const { attributes } = await body(c.req.raw);
+    const path = attributes?.path;
 
     if (typeof path !== "string" || !path.trim()) {
       throw new LibraryError(422, "A library folder needs a path.");
     }
 
-    const folder = await library.addFolder(path);
+    const folder = await library.addFolder(path, filtersFrom(attributes));
 
     return c.json({ data: folderResource(library, folder) }, 201, { "Content-Type": JSON_API });
   });
@@ -218,6 +245,16 @@ export function createApp(
     const path = await showDialog(choosePlaylistFile);
 
     return c.json({ data: null, meta: { path } }, 200, { "Content-Type": JSON_API });
+  });
+
+  /**
+   * The response comes after the scan with the new filters.
+   */
+  api.patch("/library-folders/:id", async (c) => {
+    const { attributes } = await body(c.req.raw);
+    const folder = await library.setFilters(c.req.param("id"), filtersFrom(attributes));
+
+    return c.json({ data: folderResource(library, folder) }, 200, { "Content-Type": JSON_API });
   });
 
   api.post("/library-folders/:id/scan", async (c) => {

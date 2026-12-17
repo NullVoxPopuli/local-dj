@@ -42,6 +42,23 @@ export function scanLibraryFolder(folder: LibraryFolder) {
   });
 }
 
+/**
+ * The response comes after the scan with the new filters.
+ */
+export function setLibraryFolderFilters(
+  folder: LibraryFolder,
+  filters: { include: string[]; exclude: string[] },
+) {
+  return withReactiveResponse<LibraryFolder>({
+    url: `/api/library-folders/${folder.id}`,
+    method: "PATCH",
+    op: "updateRecord",
+    records: [cacheKeyFor(folder)],
+    cacheOptions: { types },
+    body: JSON.stringify({ data: { type: "library-folder", id: folder.id, attributes: filters } }),
+  });
+}
+
 export function removeLibraryFolder(folder: LibraryFolder): RequestInfo {
   return {
     url: `/api/library-folders/${folder.id}`,

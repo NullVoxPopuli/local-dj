@@ -68,6 +68,8 @@ export const LibraryFolderSchema = withDefaults({
     { kind: "field", name: "path" },
     { kind: "field", name: "trackCount" },
     { kind: "field", name: "scannedAt" },
+    { kind: "field", name: "include" },
+    { kind: "field", name: "exclude" },
   ],
 });
 
@@ -76,6 +78,14 @@ export interface LibraryFolder {
   path: string;
   trackCount: number;
   scannedAt: string | null;
+  /**
+   * Glob patterns for paths inside the folder. With any, a song file must match one.
+   */
+  include: string[];
+  /**
+   * Glob patterns for paths inside the folder. A song file that matches one is left out.
+   */
+  exclude: string[];
   [Type]: "library-folder";
 }
 

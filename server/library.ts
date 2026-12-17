@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { mkdir, readdir, readFile, rename, stat, writeFile } from "node:fs/promises";
-import { basename, dirname, extname, join, resolve } from "node:path";
+import { basename, dirname, extname, join, matchesGlob, relative, resolve, sep } from "node:path";
 
 import { parseFile } from "music-metadata";
 
@@ -10,6 +10,53 @@ export interface Folder {
   id: string;
   path: string;
   scannedAt: string | null;
+  /**
+   * Glob patterns for paths inside the folder. With any, a file must match one.
+   */
+  include?: string[];
+  /**
+   * Glob patterns for paths inside the folder. A file that matches one is left out.
+   */
+  exclude?: string[];
+}
+
+export interface FolderFilters {
+  include?: string[];
+  exclude?: string[];
+}
+
+/**
+ * Trimmed, without empty lines, so a form can send a pattern per line.
+ */
+function cleanPatterns(patterns: string[] | undefined) {
+  return (patterns ?? []).map((pattern) => pattern.trim()).filter(Boolean);
+}
+
+/**
+ * Case does not matter. A pattern with no "/" matches the file name in any subfolder,
+ * so "*.flac" means every FLAC file.
+ */
+function matchesAny(path: string, patterns: string[]) {
+  const lower = path.toLowerCase();
+  const name = lower.slice(lower.lastIndexOf("/") + 1);
+
+  return patterns.some((pattern) => {
+    const glob = pattern.toLowerCase();
+
+    return matchesGlob(glob.includes("/") ? lower : name, glob);
+  });
+}
+
+/**
+ * Whether the filters of the folder keep the file at `path`.
+ */
+export function keeps(folder: Folder, path: string) {
+  const inside = relative(folder.path, path).split(sep).join("/");
+  const include = folder.include ?? [];
+
+  if (include.length > 0 && !matchesAny(inside, include)) return false;
+
+  return !matchesAny(inside, folder.exclude ?? []);
 }
 
 export interface Track {
@@ -322,7 +369,7 @@ export class Library {
     return count;
   }
 
-  async addFolder(path: string) {
+  async addFolder(path: string, filters: FolderFilters = {}) {
     const absolute = resolve(path.trim());
     const info = await stat(absolute).catch(() => undefined);
 
@@ -336,10 +383,31 @@ export class Library {
 
     const folder: Folder = { id: idFor(absolute), path: absolute, scannedAt: null };
 
+    this.#setFilters(folder, filters);
+
     this.#state.folders.push(folder);
     await this.scan(folder.id);
 
     return folder;
+  }
+
+  /**
+   * A list that is not given stays as it is.
+   */
+  #setFilters(folder: Folder, { include, exclude }: FolderFilters) {
+    if (include) folder.include = cleanPatterns(include);
+    if (exclude) folder.exclude = cleanPatterns(exclude);
+  }
+
+  /**
+   * The scan adds the songs that the new filters keep, and drops the others.
+   */
+  async setFilters(id: string, filters: FolderFilters) {
+    const folder = this.folder(id);
+
+    this.#setFilters(folder, filters);
+
+    return this.scan(id);
   }
 
   async removeFolder(id: string) {
@@ -363,6 +431,8 @@ export class Library {
     const found = new Set<string>();
 
     for await (const path of audioFiles(folder.path)) {
+      if (!keeps(folder, path)) continue;
+
       const trackId = idFor(path);
       const { size, mtimeMs } = await stat(path);
       const known = this.#tracks.get(trackId);

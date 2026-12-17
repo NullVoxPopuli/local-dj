@@ -153,6 +153,62 @@ describe("folder dialog", () => {
   });
 });
 
+describe("folder filters", () => {
+  test("include and exclude globs pick the songs of a folder, and a change scans again", async () => {
+    const folder = join(root, "filtered");
+
+    await writeWav(join(folder, "keep.wav"), { title: "Keep" }, 1);
+    await writeWav(join(folder, "Samples", "kick.wav"), { title: "Kick" }, 1);
+    await writeWav(join(folder, "live", "set.WAV"), { title: "Set" }, 1);
+
+    const titlesIn = async () =>
+      (await call<Resource[]>("GET", "/tracks?sort=title&q=")).json.data
+        .map((track) => track.attributes.title)
+        .filter((title) => ["Keep", "Kick", "Set"].includes(title as string));
+
+    const created = await call("POST", "/library-folders", {
+      type: "library-folder",
+      attributes: { path: folder, exclude: ["samples/**", " ", ""] },
+    });
+
+    assert.equal(created.status, 201);
+    assert.deepEqual(
+      created.json.data.attributes.exclude,
+      ["samples/**"],
+      "trimmed, no empty lines",
+    );
+    assert.deepEqual(await titlesIn(), ["Keep", "Set"], "case does not matter");
+
+    const id = created.json.data.id;
+    const patched = await call("PATCH", `/library-folders/${id}`, {
+      type: "library-folder",
+      attributes: { include: ["*.wav"], exclude: [] },
+    });
+
+    assert.equal(patched.status, 200);
+    assert.deepEqual(
+      await titlesIn(),
+      ["Keep", "Kick", "Set"],
+      "a pattern with no slash matches the file name in any folder",
+    );
+
+    await call("PATCH", `/library-folders/${id}`, {
+      type: "library-folder",
+      attributes: { include: ["live/*"] },
+    });
+    assert.deepEqual(await titlesIn(), ["Set"]);
+
+    const refused = await call("PATCH", `/library-folders/${id}`, {
+      type: "library-folder",
+      attributes: { include: "*.wav" },
+    });
+
+    assert.equal(refused.status, 422);
+
+    await call("DELETE", `/library-folders/${id}`);
+  });
+});
+
 describe("show on disk", () => {
   test("without a file manager on the server, the API says so", async () => {
     const [track] = (await call<Resource[]>("GET", "/tracks?q=alpha")).json.data;

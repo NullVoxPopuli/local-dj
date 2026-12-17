@@ -62,6 +62,28 @@ module("Application | a DJ set", function (hooks) {
     assert.true(currentURL().includes("q=bravo"), "the search is in the URL");
   });
 
+  test("a folder filter leaves songs out of the library, and a change scans again", async function (assert) {
+    await visit("/");
+
+    await click("[data-test-library-folders]");
+    await click("details:has([data-test-filters]) summary");
+    await fillIn("[data-test-filters] textarea[name=exclude]", "bravo.wav");
+    await click("[data-test-filters] button[type=submit]");
+
+    assert.dom("[data-test-exclude]").hasText("Not: bravo.wav");
+    assert.deepEqual(
+      titles("tbody tr td:nth-child(2)"),
+      ["Xu", "Zed"],
+      "the song by Yan is out of Preview",
+    );
+
+    await fillIn("[data-test-filters] textarea[name=exclude]", "");
+    await click("[data-test-filters] button[type=submit]");
+
+    assert.dom("[data-test-exclude]").doesNotExist();
+    assert.deepEqual(titles("tbody tr td:nth-child(2)"), ["Xu", "Yan", "Zed"], "and back");
+  });
+
   test("a song shows on disk, or Preview says why it cannot", async function (assert) {
     await visit("/");
 
