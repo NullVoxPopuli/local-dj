@@ -65,8 +65,8 @@ importers:
         specifier: ^13.6.1
         version: 13.6.1
       nvp.ui:
-        specifier: ^0.27.1
-        version: 0.27.1(@babel/core@8.1.8)(@svg-jar/plugin@1.2.0(patch_hash=933aff5308500cc796bad784cce55177bd5fb85fb0e42a4545d10340d5675474)(@glint/template@1.11.2)(ember-source@7.4.2(@glimmer/component@2.2.1))(rolldown@1.5.1)(vite@8.4.4(@types/node@26.6.12)(terser@5.51.4)))(ember-source@7.4.2(@glimmer/component@2.2.1))
+        specifier: ^0.27.2
+        version: 0.27.2(@babel/core@8.1.8)(@svg-jar/plugin@1.2.0(patch_hash=933aff5308500cc796bad784cce55177bd5fb85fb0e42a4545d10340d5675474)(@glint/template@1.11.2)(ember-source@7.4.2(@glimmer/component@2.2.1))(rolldown@1.5.1)(vite@8.4.4(@types/node@26.6.12)(terser@5.51.4)))(ember-source@7.4.2(@glimmer/component@2.2.1))
       reactiveweb:
         specifier: ^1.9.4
         version: 1.9.4(@babel/core@8.1.8)(@ember/test-waiters@4.1.2)(@glimmer/component@2.2.1)(@glint/template@1.11.2)
@@ -4368,8 +4368,8 @@ packages:
     resolution: {integrity: sha512-4jbtZXNAsfZbAHiiqjLPBiCl16dES1zI4Hpzzxw61Tk+loF+sBDBKx1ICKKKwIqQ7M0mFn1TmkN7euSncWgHiQ==}
     engines: {node: '>=0.10.0'}
 
-  nvp.ui@0.27.1:
-    resolution: {integrity: sha512-YYuCQOOEvGkd2jnZp87Xbnju5Ax8rpLoMVJcLebrzvyeizyx/A4FEjnW9GPO5Jnc/WBaCZO47db4VsqRgtKVHA==}
+  nvp.ui@0.27.2:
+    resolution: {integrity: sha512-XGGEjl/xxqP38NiDPcSM20O9A3t51vB0yxr5KzXBb5/8fHuAPzGM/D9ohbHFBsxZZq0bU0jPmFrR+eQNREZDvg==}
     peerDependencies:
       '@svg-jar/plugin': ^1.2.0
 
@@ -11178,7 +11178,7 @@ snapshots:
   number-is-nan@1.0.1:
     optional: true
 
-  nvp.ui@0.27.1(@babel/core@8.1.8)(@svg-jar/plugin@1.2.0(patch_hash=933aff5308500cc796bad784cce55177bd5fb85fb0e42a4545d10340d5675474)(@glint/template@1.11.2)(ember-source@7.4.2(@glimmer/component@2.2.1))(rolldown@1.5.1)(vite@8.4.4(@types/node@26.6.12)(terser@5.51.4)))(ember-source@7.4.2(@glimmer/component@2.2.1)):
+  nvp.ui@0.27.2(@babel/core@8.1.8)(@svg-jar/plugin@1.2.0(patch_hash=933aff5308500cc796bad784cce55177bd5fb85fb0e42a4545d10340d5675474)(@glint/template@1.11.2)(ember-source@7.4.2(@glimmer/component@2.2.1))(rolldown@1.5.1)(vite@8.4.4(@types/node@26.6.12)(terser@5.51.4)))(ember-source@7.4.2(@glimmer/component@2.2.1)):
     dependencies:
       '@ember/test-helpers': 5.8.1(@babel/core@8.1.8)
       '@ember/test-waiters': 4.1.2
