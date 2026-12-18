@@ -1,0 +1,135 @@
+diff --git a/declarations/components/table.d.ts b/declarations/components/table.d.ts
+index 5721d5de23a5be1bb23e1e651857c30b44589c34..8e508247775f0c5a8fc9fb961719c4fcf9f0cc67 100644
+--- a/declarations/components/table.d.ts
++++ b/declarations/components/table.d.ts
+@@ -44,6 +44,10 @@ export interface TableColumn<T = unknown> extends ColumnConfig<T> {
+      * Widths are not in the URL, and last until the table is removed.
+      */
+     resizable?: boolean;
++    /**
++     * The width of the column in pixels.
++     */
++    width?: number;
+     [extra: string]: unknown;
+ }
+ /**
+diff --git a/dist/components/table.js b/dist/components/table.js
+index 12faf9d85e55a78244f970bc9d13c4805ebac89e..a204ab67a6aa87a4969a5275d2f7c1cff859cb43 100644
+--- a/dist/components/table.js
++++ b/dist/components/table.js
+@@ -23,6 +23,12 @@ import { g, i } from 'decorator-transforms/runtime';
+  * which pushes a table of four columns off the side of a phone.
+  */
+ const MIN_COLUMN_WIDTH = 64;
++function resizeOptionsOf(column) {
++  const { width, resizable } = column;
++  if (width === undefined) return { minWidth: MIN_COLUMN_WIDTH };
++  if (resizable) return { width, minWidth: Math.min(width, MIN_COLUMN_WIDTH) };
++  return { width, minWidth: width, isResizable: false };
++}
+ /**
+  * A column.
+  *
+@@ -80,7 +86,7 @@ class Table extends Component {
+   *
+   * Read once, because the plugin list is fixed when the table is created.
+   */
+-  isResizable = this.args.columns.some(column => column.resizable);
++  isResizable = this.args.columns.some(column => column.resizable || column.width !== undefined);
+   table = headlessTable(this, {
+     columns: () => this.args.columns.map(this.configOf),
+     data: () => this.args.data,
+@@ -125,9 +131,7 @@ class Table extends Component {
+       isSortable: column.sortable === true
+     })));
+     if (this.isResizable) {
+-      pluginOptions.push(ColumnResizing.forColumn(() => ({
+-        minWidth: MIN_COLUMN_WIDTH
+-      })));
++      pluginOptions.push(ColumnResizing.forColumn(() => resizeOptionsOf(column)));
+     }
+     return {
+       ...column,
+diff --git a/src/components/table.gts b/src/components/table.gts
+index 6de8ceb90b17586c28f9ff090c86deb7c4fc3547..da6393898fd0b485eeffa7f744e488c6af1f54d8 100644
+--- a/src/components/table.gts
++++ b/src/components/table.gts
+@@ -40,7 +40,7 @@ const MIN_COLUMN_WIDTH = 64;
+  *
+  * The `@universal-ember/table` config, plus how nvp.ui lays it out:
+  * - upstream: `key`, `name`, `value`, `Cell`
+- * - nvp.ui: `align`, `nowrap`, `sortable`, `resizable`
++ * - nvp.ui: `align`, `nowrap`, `sortable`, `resizable`, `width`
+  *
+  * Extra keys are kept.
+  * A `Cell` component reads them from `@column.config`.
+@@ -73,6 +73,17 @@ export interface TableColumn<T = unknown> extends ColumnConfig<T> {
+    * Widths are not in the URL, and last until the table is removed.
+    */
+   resizable?: boolean;
++  /**
++   * The width of the column in pixels.
++   *
++   * A column that is not `resizable` keeps this width,
++   * and the other columns share the rest.
++   * For a `resizable` column, it is the width it starts at.
++   *
++   * A table with a `width` or a `resizable` column does not size its columns
++   * from the content, so they keep their widths when the rows change.
++   */
++  width?: number;
+   [extra: string]: unknown;
+ }
+ 
+@@ -149,17 +160,32 @@ function parseSorts<T>(param: unknown): SortItem<T>[] {
+     ) as SortItem<T>[];
+ }
+ 
++/**
++ * A column with a `width` that is not resizable cannot shrink below it,
++ * so neither a drag nor a smaller container takes width from it.
++ */
++function resizeOptionsOf<T>(column: TableColumn<T>) {
++  const { width, resizable } = column;
++
++  if (width === undefined) return { minWidth: MIN_COLUMN_WIDTH };
++  if (resizable) return { width, minWidth: Math.min(width, MIN_COLUMN_WIDTH) };
++
++  return { width, minWidth: width, isResizable: false };
++}
++
+ export class Table<T = unknown> extends Component<Signature<T>> {
+   @service("router") declare router: RouterService;
+ 
+   /**
+    * The plugin sets a width on every header,
+-   * so tables with no resizable column go without it
++   * so tables with no resizable column and no width go without it
+    * and size their columns from the content.
+    *
+    * Read once, because the plugin list is fixed when the table is created.
+    */
+-  isResizable = this.args.columns.some((column) => column.resizable);
++  isResizable = this.args.columns.some(
++    (column) => column.resizable || column.width !== undefined,
++  );
+ 
+   table = headlessTable<T>(this, {
+     columns: () => this.args.columns.map(this.configOf),
+@@ -203,6 +229,7 @@ export class Table<T = unknown> extends Component<Signature<T>> {
+    * it cannot resize out of sharing the container width,
+    * and that column then overflows a smaller container.
+    * Instead, `showsResizeHandle` decides where the handles go.
++   * Only a column with a `width` leaves the sharing, because it does not need a share.
+    */
+   toConfig = (column: TableColumn<T>): ColumnConfig<T> => {
+     const pluginOptions = column.pluginOptions?.slice() ?? [];
+@@ -210,7 +237,7 @@ export class Table<T = unknown> extends Component<Signature<T>> {
+     pluginOptions.push(DataSorting.forColumn(() => ({ isSortable: column.sortable === true })));
+ 
+     if (this.isResizable) {
+-      pluginOptions.push(ColumnResizing.forColumn(() => ({ minWidth: MIN_COLUMN_WIDTH })));
++      pluginOptions.push(ColumnResizing.forColumn(() => resizeOptionsOf(column)));
+     }
+ 
+     return { ...column, pluginOptions };

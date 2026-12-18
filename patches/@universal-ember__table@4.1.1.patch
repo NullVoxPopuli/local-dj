@@ -1,0 +1,37 @@
+diff --git a/dist/plugins/column-resizing/plugin.js b/dist/plugins/column-resizing/plugin.js
+index e73acbb65f62538a8f6ea5c61789790e2642fc70..9c649c2606534c0c43fe3382c4ca21ee2859daf9 100644
+--- a/dist/plugins/column-resizing/plugin.js
++++ b/dist/plugins/column-resizing/plugin.js
+@@ -2,6 +2,9 @@ import { _ as _defineProperty, a as _applyDecoratedDescriptor, c as _classPrivat
+ import { tracked, cached } from '@glimmer/tracking';
+ import { assert } from '@ember/debug';
+ import { isDestroyed, isDestroying } from '@ember/destroyable';
++import { buildWaiter } from '@ember/test-waiters';
++
++const waiter = buildWaiter('ColumnResizing#resizeObserver');
+ import { BasePlugin, meta, preferences, options, columns } from '../-private/base.js';
+ import { applyStyles } from '../-private/utils.js';
+ import { getAccurateClientWidth, getAccurateClientHeight, totalGapOf } from './utils.js';
+@@ -349,12 +352,16 @@ function getObserver(element, table) {
+   let existing = CACHE.get(element);
+   if (existing) return existing;
+   existing = new ResizeObserver(entries => {
+-    if (isDestroyed(table) || isDestroying(table)) {
+-      return;
+-    }
+-    for (const entry of entries) {
+-      meta.forTable(table, ColumnResizing).onTableResize(entry);
+-    }
++    const token = waiter.beginAsync();
++    requestAnimationFrame(() => {
++      waiter.endAsync(token);
++      if (isDestroyed(table) || isDestroying(table)) {
++        return;
++      }
++      for (const entry of entries) {
++        meta.forTable(table, ColumnResizing).onTableResize(entry);
++      }
++    });
+   });
+   return existing;
+ }

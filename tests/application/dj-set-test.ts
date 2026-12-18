@@ -66,6 +66,44 @@ module("Application | a DJ set", function (hooks) {
     assert.true(currentURL().includes("q=bravo"), "the search is in the URL");
   });
 
+  test("a sort keeps the column widths, also after a resize", async function (assert) {
+    /**
+     * The test window is narrow. With all columns, each text column is at its smallest width.
+     */
+    localStorage.setItem(
+      "local-dj/hidden-columns",
+      '["bpm","duration","album","year","comment","disk","add"]',
+    );
+    await visit("/");
+
+    const widths = () =>
+      Array.from(document.querySelectorAll<HTMLElement>("thead th"), (th) => th.style.width);
+    const title = "th:has([aria-label='Resize Title'])";
+    const titleWidth = () =>
+      parseFloat(document.querySelector<HTMLElement>(title)?.style.width ?? "");
+
+    /**
+     * The table measures its container after the first paint, and then shares the width.
+     */
+    await waitUntil(() => titleWidth() > 64);
+
+    const before = titleWidth();
+
+    await triggerEvent("[aria-label='Resize Title']", "keydown", { code: "ArrowRight" });
+    await waitUntil(() => titleWidth() !== before);
+
+    const resized = widths();
+
+    assert.strictEqual(resized[0], "88px", "the preview column has its own width");
+    assert.strictEqual(titleWidth(), before + 1, "the arrow key widens Title");
+
+    await click("th a[href*='sort=title']");
+    assert.deepEqual(widths(), resized);
+
+    await click("th a[href*='sort=-title']");
+    assert.deepEqual(widths(), resized);
+  });
+
   test("a folder filter leaves songs out of the library, and a change scans again", async function (assert) {
     await visit("/");
 
