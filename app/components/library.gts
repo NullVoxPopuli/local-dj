@@ -24,6 +24,7 @@ import PlaylistIcon from "~icons/material-symbols/queue-music";
 import UploadIcon from "~icons/material-symbols/upload";
 
 import { OutputPicker } from "./output-picker.gts";
+import { PreviewButton } from "./preview-button.gts";
 import { PreviewPlayer } from "./preview-player.gts";
 import { PreviewTitle } from "./preview-title.gts";
 
@@ -36,10 +37,11 @@ import type DiskService from "#app/services/disk.ts";
 import type PlaylistsService from "#app/services/playlists.ts";
 import type Store from "#app/services/store.ts";
 
-/**
- * The title column keeps room for the title next to its preview button.
- */
-const PreviewCell = <template>
+const PreviewCell = <template><PreviewButton @track={{@row.data}} /></template> satisfies TOC<
+  CellSignature<Track>
+>;
+
+const TitleCell = <template>
   <PreviewTitle class="title-cell" @track={{@row.data}} />
 
   <style scoped>
@@ -86,17 +88,7 @@ class DiskCell extends Component<CellSignature<Track>> {
 }
 
 const columns: TableColumn<Track>[] = [
-  { key: "title", name: "Title", sortable: true, Cell: PreviewCell },
-  { key: "artist", name: "Artist", sortable: true },
-  { key: "album", name: "Album", sortable: true },
-  {
-    key: "year",
-    name: "Year",
-    sortable: true,
-    align: "end",
-    nowrap: true,
-    value: ({ row }) => row.data.year ?? "—",
-  },
+  { key: "preview", name: "Preview", align: "center", Cell: PreviewCell },
   {
     key: "bpm",
     name: "BPM",
@@ -113,6 +105,17 @@ const columns: TableColumn<Track>[] = [
     nowrap: true,
     value: ({ row }) => formatTime(row.data.duration),
   },
+  { key: "title", name: "Title", sortable: true, Cell: TitleCell },
+  { key: "artist", name: "Artist", sortable: true },
+  { key: "album", name: "Album", sortable: true },
+  {
+    key: "year",
+    name: "Year",
+    sortable: true,
+    align: "end",
+    nowrap: true,
+    value: ({ row }) => row.data.year ?? "—",
+  },
   { key: "disk", name: "File", align: "center", Cell: DiskCell },
   { key: "add", name: "Live", align: "center", Cell: AddCell },
 ];
@@ -123,6 +126,8 @@ const columns: TableColumn<Track>[] = [
 function timeOf(seconds: string | undefined) {
   return seconds ? formatTime(Number(seconds)) : "";
 }
+
+type TimeName = "minTime" | "maxTime";
 
 function totalPages(result: ReactiveDataDocument<Track[]>) {
   return Number(result.meta?.totalPages ?? 1);
@@ -248,14 +253,37 @@ export class Library extends Component<{ Element: HTMLElement }> {
   };
 
   /**
-   * Text that is not a time stays in the field, marked invalid, and does not change the list.
+   * The text in a time field while the DJ types, so "3" does not turn into "3:00" before the ":30".
    */
-  setTime = (name: "minTime" | "maxTime", event: Event) => {
-    const seconds = parseTime((event.target as HTMLInputElement).value);
+  @tracked minTimeText: string | undefined;
+  @tracked maxTimeText: string | undefined;
+
+  timeText = (name: TimeName) => {
+    return this[`${name}Text`] ?? timeOf(this.router.currentRoute?.queryParams[name] as string);
+  };
+
+  /**
+   * Text that is not a time yet, such as "3:", does not change the list.
+   */
+  typeTime = (name: TimeName, event: Event) => {
+    const text = (event.target as HTMLInputElement).value;
+    const seconds = parseTime(text);
+
+    this[`${name}Text`] = text;
 
     if (seconds === undefined) return;
 
     void this.router.replaceWith({ queryParams: { [name]: String(seconds), page: "1" } });
+  };
+
+  /**
+   * When the DJ leaves the field, a time shows as "m:ss".
+   * Text that is not a time stays, marked invalid.
+   */
+  endTime = (name: TimeName, event: Event) => {
+    if (parseTime((event.target as HTMLInputElement).value) === undefined) return;
+
+    this[`${name}Text`] = undefined;
   };
 
   search = (event: Event) => {
@@ -362,7 +390,7 @@ export class Library extends Component<{ Element: HTMLElement }> {
               placeholder="Min"
               aria-label="Lowest BPM"
               value={{qp "minBpm"}}
-              {{on "change" (fn this.setBpm "minBpm")}}
+              {{on "input" (fn this.setBpm "minBpm")}}
               data-test-min-bpm
             />
             <span aria-hidden="true">–</span>
@@ -373,7 +401,7 @@ export class Library extends Component<{ Element: HTMLElement }> {
               placeholder="Max"
               aria-label="Highest BPM"
               value={{qp "maxBpm"}}
-              {{on "change" (fn this.setBpm "maxBpm")}}
+              {{on "input" (fn this.setBpm "maxBpm")}}
               data-test-max-bpm
             />
           </div>
@@ -386,8 +414,9 @@ export class Library extends Component<{ Element: HTMLElement }> {
               placeholder="0:00"
               title="Minutes, or minutes:seconds"
               aria-label="Shortest time"
-              value={{timeOf (qp "minTime")}}
-              {{on "change" (fn this.setTime "minTime")}}
+              value={{this.timeText "minTime"}}
+              {{on "input" (fn this.typeTime "minTime")}}
+              {{on "change" (fn this.endTime "minTime")}}
               data-test-min-time
             />
             <span aria-hidden="true">–</span>
@@ -398,8 +427,9 @@ export class Library extends Component<{ Element: HTMLElement }> {
               placeholder="9:59"
               title="Minutes, or minutes:seconds"
               aria-label="Longest time"
-              value={{timeOf (qp "maxTime")}}
-              {{on "change" (fn this.setTime "maxTime")}}
+              value={{this.timeText "maxTime"}}
+              {{on "input" (fn this.typeTime "maxTime")}}
+              {{on "change" (fn this.endTime "maxTime")}}
               data-test-max-time
             />
           </div>

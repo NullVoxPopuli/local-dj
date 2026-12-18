@@ -1,14 +1,11 @@
 import Component from "@glimmer/component";
 import { service } from "@ember/service";
 
-import { PreviewButton } from "./preview-button.gts";
-
 import type { Track } from "#app/data/schemas.ts";
 import type DecksService from "#app/services/decks.ts";
 
 /**
- * A song's title with the button that plays it on the Preview deck.
- * The song in the Preview player stays highlighted, also while it is paused.
+ * A song's title. The song in the Preview player stays highlighted, also while it is paused.
  */
 export class PreviewTitle extends Component<{ Element: HTMLSpanElement; Args: { track: Track } }> {
   @service declare decks: DecksService;
@@ -19,19 +16,13 @@ export class PreviewTitle extends Component<{ Element: HTMLSpanElement; Args: { 
 
   <template>
     <span class="title" data-state={{if this.isLoaded "loaded"}} ...attributes>
-      <PreviewButton @track={{@track}} />
-      <span class="text">{{@track.title}}</span>
+      {{@track.title}}
     </span>
 
     <style scoped>
       .title {
-        display: inline-flex;
-        align-items: center;
-        gap: var(--gap-2);
+        display: block;
         min-inline-size: 0;
-      }
-
-      .text {
         overflow: hidden;
         text-overflow: ellipsis;
       }

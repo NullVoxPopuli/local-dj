@@ -33,13 +33,13 @@ module("Application | a DJ set", function (hooks) {
     await visit("/");
 
     assert.dom("input[type=search]").isFocused("the search has the focus, not a window");
-    assert.deepEqual(titles("tbody tr td:nth-child(2)"), ["Xu", "Yan", "Zed"], "sorted by artist");
+    assert.deepEqual(titles("tbody tr td:nth-child(5)"), ["Xu", "Yan", "Zed"], "sorted by artist");
 
     const table = document.querySelector("table");
     const rows = Array.from(document.querySelectorAll("tbody tr"));
 
     await click("th a[href*='sort=duration']");
-    assert.deepEqual(titles("tbody tr td:nth-child(2)"), ["Zed", "Yan", "Xu"], "shortest first");
+    assert.deepEqual(titles("tbody tr td:nth-child(5)"), ["Zed", "Yan", "Xu"], "shortest first");
     assert.strictEqual(document.querySelector("table"), table, "a new sort keeps the table");
     assert.deepEqual(
       Array.from(document.querySelectorAll("tbody tr")),
@@ -48,17 +48,17 @@ module("Application | a DJ set", function (hooks) {
     );
 
     await click("th a[href*='sort=-duration']");
-    assert.deepEqual(titles("tbody tr td:nth-child(2)"), ["Xu", "Yan", "Zed"], "longest first");
+    assert.deepEqual(titles("tbody tr td:nth-child(5)"), ["Xu", "Yan", "Zed"], "longest first");
 
     await click("th a[href*='sort=bpm']");
     assert.deepEqual(
-      titles("tbody tr td:nth-child(5)"),
+      titles("tbody tr td:nth-child(2)"),
       ["98", "124", "—"],
       "lowest BPM first, songs without a BPM last",
     );
 
     await fillIn("input[type=search]", "bravo");
-    assert.deepEqual(titles("tbody tr td:nth-child(2)"), ["Yan"]);
+    assert.deepEqual(titles("tbody tr td:nth-child(5)"), ["Yan"]);
     assert.true(currentURL().includes("q=bravo"), "the search is in the URL");
   });
 
@@ -72,7 +72,7 @@ module("Application | a DJ set", function (hooks) {
 
     assert.dom("[data-test-exclude]").hasText("Not: bravo.wav");
     assert.deepEqual(
-      titles("tbody tr td:nth-child(2)"),
+      titles("tbody tr td:nth-child(5)"),
       ["Xu", "Zed"],
       "the song by Yan is out of Preview",
     );
@@ -81,7 +81,7 @@ module("Application | a DJ set", function (hooks) {
     await click("[data-test-filters] button[type=submit]");
 
     assert.dom("[data-test-exclude]").doesNotExist();
-    assert.deepEqual(titles("tbody tr td:nth-child(2)"), ["Xu", "Yan", "Zed"], "and back");
+    assert.deepEqual(titles("tbody tr td:nth-child(5)"), ["Xu", "Yan", "Zed"], "and back");
   });
 
   test("a song shows on disk, or Preview says why it cannot", async function (assert) {
@@ -100,16 +100,16 @@ module("Application | a DJ set", function (hooks) {
     await visit("/");
 
     await fillIn("[data-test-min-bpm]", "100");
-    assert.deepEqual(titles("tbody tr td:nth-child(2)"), ["Zed"], "124 BPM is 100 or more");
+    assert.deepEqual(titles("tbody tr td:nth-child(5)"), ["Zed"], "124 BPM is 100 or more");
     assert.true(currentURL().includes("minBpm=100"), "the filter is in the URL");
 
     await fillIn("[data-test-min-bpm]", "");
     await fillIn("[data-test-max-bpm]", "120");
-    assert.deepEqual(titles("tbody tr td:nth-child(2)"), ["Yan"], "a song with no BPM is left out");
+    assert.deepEqual(titles("tbody tr td:nth-child(5)"), ["Yan"], "a song with no BPM is left out");
 
     await fillIn("[data-test-max-bpm]", "");
     await fillIn("[data-test-min-time]", "1:30");
-    assert.deepEqual(titles("tbody tr td:nth-child(2)"), ["Xu", "Yan"], "1:30 and longer");
+    assert.deepEqual(titles("tbody tr td:nth-child(5)"), ["Xu", "Yan"], "1:30 and longer");
     assert.true(currentURL().includes("minTime=90"), "the time is in seconds in the URL");
 
     await fillIn("[data-test-max-time]", "1");
@@ -123,8 +123,54 @@ module("Application | a DJ set", function (hooks) {
 
     await fillIn("[data-test-min-time]", "");
     await fillIn("[data-test-max-time]", "2");
-    assert.deepEqual(titles("tbody tr td:nth-child(2)"), ["Xu", "Yan", "Zed"], "2 is two minutes");
+    assert.deepEqual(titles("tbody tr td:nth-child(5)"), ["Xu", "Yan", "Zed"], "2 is two minutes");
     assert.dom("[data-test-max-time]").hasValue("2:00");
+  });
+
+  test("the BPM and time ranges filter while the DJ types", async function (assert) {
+    await visit("/");
+
+    /**
+     * `fillIn` also sends `change`, as when the DJ leaves the field. Typing sends only `input`.
+     */
+    const type = async (selector: string, text: string) => {
+      const input = document.querySelector<HTMLInputElement>(selector);
+
+      if (!input) throw new Error(`No ${selector}`);
+
+      input.value = text;
+      await triggerEvent(input, "input");
+    };
+
+    await type("[data-test-min-bpm]", "100");
+    assert.deepEqual(titles("tbody tr td:nth-child(5)"), ["Zed"], "the BPM filters as it is typed");
+
+    await type("[data-test-min-bpm]", "");
+    await type("[data-test-min-time]", "1:3");
+    assert.deepEqual(
+      titles("tbody tr td:nth-child(5)"),
+      ["Xu", "Yan", "Zed"],
+      "1:3 is not a time yet",
+    );
+    assert.dom("[data-test-min-time]").hasValue("1:3", "the field keeps the text");
+
+    await type("[data-test-min-time]", "1:30");
+    assert.deepEqual(titles("tbody tr td:nth-child(5)"), ["Xu", "Yan"], "1:30 filters at once");
+
+    await type("[data-test-min-time]", "1");
+    assert
+      .dom("[data-test-min-time]")
+      .hasValue("1", "a minute does not turn into 1:00 while typing");
+
+    await triggerEvent("[data-test-min-time]", "change");
+    assert.dom("[data-test-min-time]").hasValue("1:00", "it does when the DJ leaves the field");
+  });
+
+  test("the preview button comes first, then BPM and Time, then the title", async function (assert) {
+    await visit("/");
+
+    assert.deepEqual(titles("thead th").slice(0, 4), ["Preview", "BPM", "Time", "Title"]);
+    assert.dom("tbody tr:first-child td:first-child button").hasAria("label", /^Preview: /u);
   });
 
   test("songs that played and the playing song stay in place", async function (assert) {
@@ -284,7 +330,7 @@ module("Application | a DJ set", function (hooks) {
     await click("[data-test-show-in-preview]");
     assert.true(currentURL().includes("playlist="), "the source is in the URL");
     assert.deepEqual(
-      titles("tbody tr td:nth-child(2)"),
+      titles("tbody tr td:nth-child(5)"),
       ["Yan", "Zed"],
       "Preview shows the playlist, in its order",
     );
@@ -305,7 +351,7 @@ module("Application | a DJ set", function (hooks) {
 
     await select("[data-test-source]", "");
     assert.deepEqual(
-      titles("tbody tr td:nth-child(2)"),
+      titles("tbody tr td:nth-child(5)"),
       ["Xu", "Yan", "Zed"],
       "back to the library",
     );
