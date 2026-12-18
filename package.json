@@ -50,12 +50,12 @@
     "dbus-next": "^0.10.2",
     "decorator-transforms": "^2.4.0",
     "ember-modifier": "^4.3.0",
-    "ember-primitives": "^0.69.0",
+    "ember-primitives": "^0.69.1",
     "ember-resources": "^7.1.0",
     "ember-source": "~7.4.2",
     "hono": "^5.0.3",
     "music-metadata": "^13.6.1",
-    "nvp.ui": "^0.26.2",
+    "nvp.ui": "^0.27.1",
     "reactiveweb": "^1.9.4"
   },
   "devDependencies": {
