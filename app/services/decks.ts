@@ -82,6 +82,8 @@ export default class DecksService extends Service {
 
   setOutput = (deck: Deck, outputId: string) => this.store.request(updateDeck(deck, { outputId }));
 
+  setVolume = (deck: Deck, volume: number) => this.store.request(updateDeck(deck, { volume }));
+
   next = () => this.store.request(playNextLive(this.live));
 
   willDestroy() {

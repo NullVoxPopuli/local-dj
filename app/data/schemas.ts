@@ -96,6 +96,7 @@ export const DeckSchema = withDefaults({
     { kind: "field", name: "duration" },
     { kind: "field", name: "paused" },
     { kind: "field", name: "outputId" },
+    { kind: "field", name: "volume" },
     {
       kind: "belongsTo",
       name: "track",
@@ -117,6 +118,10 @@ export interface Deck {
   duration: number;
   paused: boolean;
   outputId: string;
+  /**
+   * 0 to 100.
+   */
+  volume: number;
   track: Track | null;
   [Type]: "deck";
 }

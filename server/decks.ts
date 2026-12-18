@@ -28,11 +28,15 @@ export class Decks extends EventEmitter<{ deck: [DeckState]; live: [] }> {
   }
 
   static async start(library: Library, options: Omit<DeckOptions, "outputId"> = {}) {
-    const outputs = library.outputs;
+    const { outputs, volumes } = library;
     const decks = new Decks(
       library,
-      await Deck.start("preview", { ...options, outputId: outputs.preview }),
-      await Deck.start("live", { ...options, outputId: outputs.live }),
+      await Deck.start("preview", {
+        ...options,
+        outputId: outputs.preview,
+        volume: volumes.preview,
+      }),
+      await Deck.start("live", { ...options, outputId: outputs.live, volume: volumes.live }),
     );
 
     await decks.#restore();
@@ -65,6 +69,13 @@ export class Decks extends EventEmitter<{ deck: [DeckState]; live: [] }> {
   async setOutput(id: DeckId, outputId: string) {
     await this.deck(id).setOutput(outputId);
     await this.#library.setOutput(id, outputId);
+  }
+
+  async setVolume(id: DeckId, volume: number) {
+    const deck = this.deck(id);
+
+    await deck.setVolume(volume);
+    await this.#library.setVolume(id, deck.state.volume);
   }
 
   async playEntry(entryId: string) {

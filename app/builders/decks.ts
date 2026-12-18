@@ -28,6 +28,7 @@ interface DeckChange {
    */
   position?: number;
   outputId?: string;
+  volume?: number;
 }
 
 /**

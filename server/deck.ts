@@ -14,6 +14,10 @@ export interface DeckState {
   duration: number;
   paused: boolean;
   outputId: string;
+  /**
+   * 0 to 100, as mpv's `volume`.
+   */
+  volume: number;
 }
 
 export interface Output {
@@ -23,6 +27,7 @@ export interface Output {
 
 export interface DeckOptions {
   outputId?: string;
+  volume?: number;
   /**
    * Extra mpv arguments. Tests pass `--ao=null`, which plays in real time to no device.
    */
@@ -76,8 +81,20 @@ export function visibleOutputs(list: MpvDevice[]): Output[] {
  */
 const POSITION_INTERVAL = 250;
 
+/**
+ * mpv allows up to 130, which distorts. 100 is the volume of the file.
+ */
+export function clampVolume(volume: number) {
+  return Math.round(Math.min(Math.max(volume, 0), 100));
+}
+
+let started = 0;
+
+/**
+ * A new path for each mpv, so a deck never connects to the socket of an older one.
+ */
 function socketPath(id: DeckId) {
-  const name = `local-dj-${process.pid}-${id}`;
+  const name = `local-dj-${process.pid}-${id}-${++started}`;
 
   return process.platform === "win32" ? `\\\\.\\pipe\\${name}` : join(tmpdir(), `${name}.sock`);
 }
@@ -112,9 +129,14 @@ export class Deck extends EventEmitter<{ change: [DeckState]; ended: [] }> {
   #buffer = "";
   #lastPositionEmit = 0;
 
-  private constructor(id: DeckId, process: ChildProcess, socket: Socket, outputId: string) {
+  private constructor(
+    id: DeckId,
+    process: ChildProcess,
+    socket: Socket,
+    options: { outputId: string; volume: number },
+  ) {
     super();
-    this.state = { id, trackId: null, position: 0, duration: 0, paused: true, outputId };
+    this.state = { id, trackId: null, position: 0, duration: 0, paused: true, ...options };
     this.#process = process;
     this.#socket = socket;
     socket.setEncoding("utf8");
@@ -124,6 +146,7 @@ export class Deck extends EventEmitter<{ change: [DeckState]; ended: [] }> {
   static async start(id: DeckId, options: DeckOptions = {}) {
     const path = socketPath(id);
     const outputId = options.outputId ?? "auto";
+    const volume = clampVolume(options.volume ?? 100);
     const child = spawn(
       "mpv",
       [
@@ -132,6 +155,7 @@ export class Deck extends EventEmitter<{ change: [DeckState]; ended: [] }> {
         "--no-terminal",
         "--pause",
         `--audio-device=${outputId}`,
+        `--volume=${volume}`,
         `--input-ipc-server=${path}`,
       ].concat(options.mpvArgs ?? []),
       { stdio: "ignore" },
@@ -142,11 +166,15 @@ export class Deck extends EventEmitter<{ change: [DeckState]; ended: [] }> {
         reject(new Error(`Could not start mpv. Install mpv to play audio. (${error.message})`)),
       );
     });
-    const deck = new Deck(id, child, await Promise.race([connect(path), failed]), outputId);
+    const deck = new Deck(id, child, await Promise.race([connect(path), failed]), {
+      outputId,
+      volume,
+    });
 
     await deck.#command("observe_property", 1, "time-pos");
     await deck.#command("observe_property", 2, "duration");
     await deck.#command("observe_property", 3, "pause");
+    await deck.#command("observe_property", 4, "volume");
 
     return deck;
   }
@@ -198,6 +226,8 @@ export class Deck extends EventEmitter<{ change: [DeckState]; ended: [] }> {
       this.state.duration = reply.data;
     } else if (reply.name === "pause") {
       this.state.paused = reply.data === true;
+    } else if (reply.name === "volume" && typeof reply.data === "number") {
+      this.state.volume = reply.data;
     } else {
       return;
     }
@@ -243,6 +273,14 @@ export class Deck extends EventEmitter<{ change: [DeckState]; ended: [] }> {
   async setOutput(outputId: string) {
     await this.#command("set_property", "audio-device", outputId);
     this.state.outputId = outputId;
+    this.#changed();
+  }
+
+  async setVolume(volume: number) {
+    const value = clampVolume(volume);
+
+    await this.#command("set_property", "volume", value);
+    this.state.volume = value;
     this.#changed();
   }
 

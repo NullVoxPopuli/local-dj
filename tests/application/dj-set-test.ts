@@ -270,6 +270,33 @@ module("Application | a DJ set", function (hooks) {
     assert.dom("[data-test-preview-player]").includesText("Nothing to preview");
   });
 
+  test("Preview and Live each have a volume on the server", async function (assert) {
+    await visit("/");
+
+    const volumes = async () => {
+      const response = await fetch("/api/decks");
+      const json = (await response.json()) as {
+        data: { id: string; attributes: { volume: number } }[];
+      };
+
+      return Object.fromEntries(json.data.map((deck) => [deck.id, deck.attributes.volume]));
+    };
+
+    const live = "[aria-labelledby=live-heading] [data-test-volume]";
+
+    assert.dom("[data-test-volume]").exists({ count: 2 }, "one slider in Preview, one in Live");
+
+    await fillIn(`[aria-labelledby=preview-heading] [data-test-volume]`, "30");
+    await fillIn(live, "70");
+
+    assert.deepEqual(await volumes(), { preview: 30, live: 70 }, "mpv on the server has them");
+    assert.dom(`[aria-labelledby=preview-heading] [data-test-volume]`).hasValue("30");
+    assert.dom(`[aria-labelledby=preview-heading] output`).hasText("30%");
+
+    await fillIn(`[aria-labelledby=preview-heading] [data-test-volume]`, "100");
+    await fillIn(live, "100");
+  });
+
   test("a playlist file opens in its own window, next to the library", async function (assert) {
     await visit("/");
 

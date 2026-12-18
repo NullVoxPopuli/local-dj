@@ -25,6 +25,7 @@ import NowIcon from "~icons/material-symbols/play-arrow";
 import NextIcon from "~icons/material-symbols/skip-next";
 
 import { OutputPicker } from "./output-picker.gts";
+import { Volume } from "./volume.gts";
 
 import type { LiveEntry } from "#app/data/schemas.ts";
 import type DecksService from "#app/services/decks.ts";
@@ -145,6 +146,7 @@ export class LiveList extends Component<{ Element: HTMLElement }> {
           </div>
         </div>
         <OutputPicker @deck={{this.decks.live}} @label="Live output" />
+        <Volume @deck={{this.decks.live}} @label="Live volume" />
       </header>
 
       {{#if this.error}}

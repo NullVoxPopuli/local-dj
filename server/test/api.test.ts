@@ -601,6 +601,41 @@ describe("decks", () => {
     assert.equal(Math.round(preview.position), 12);
   });
 
+  test("each deck has its own volume, from 0 to 100, and keeps it after a restart", async () => {
+    const live = await call("PATCH", "/decks/live", {
+      type: "deck",
+      id: "live",
+      attributes: { volume: 40 },
+    });
+
+    assert.equal(live.json.data.attributes.volume, 40);
+
+    const preview = await call("PATCH", "/decks/preview", {
+      type: "deck",
+      id: "preview",
+      attributes: { volume: 150 },
+    });
+
+    assert.equal(preview.json.data.attributes.volume, 100, "more than 100 distorts");
+
+    const restarted = await Decks.start(await Library.open(join(root, "data")), {
+      mpvArgs: ["--ao=null"],
+    });
+
+    try {
+      /**
+       * mpv reports each observed property once at the start. A volume that mpv did not take
+       * would replace the saved one in the state.
+       */
+      await restarted.live.setPaused(true);
+      assert.equal(restarted.live.state.volume, 40);
+      assert.equal(restarted.preview.state.volume, 100);
+    } finally {
+      restarted.close();
+      await call("PATCH", "/decks/live", { type: "deck", id: "live", attributes: { volume: 100 } });
+    }
+  });
+
   test("Preview stops and unloads its song", async () => {
     const { json } = await call("PATCH", "/decks/preview", {
       type: "deck",

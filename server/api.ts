@@ -90,6 +90,7 @@ function deckDocument(library: Library, state: DeckState) {
         duration: state.duration,
         paused: state.paused,
         outputId: state.outputId,
+        volume: state.volume,
       },
       relationships: {
         track: { data: track ? { type: "track", id: track.id } : null },
@@ -496,7 +497,7 @@ export function createApp(
   });
 
   /**
-   * Changes a deck: `paused`, `position` (seconds) and `outputId` attributes,
+   * Changes a deck: `paused`, `position` (seconds), `outputId` and `volume` (0 to 100) attributes,
    * and on Preview, a `track` relationship that loads and plays that track,
    * or stops and unloads the song when it is `null`.
    */
@@ -509,6 +510,10 @@ export function createApp(
 
     if (typeof attributes.outputId === "string") {
       await decks.setOutput(deck.state.id, attributes.outputId);
+    }
+
+    if (typeof attributes.volume === "number") {
+      await decks.setVolume(deck.state.id, attributes.volume);
     }
 
     if (track && track.data === null) {

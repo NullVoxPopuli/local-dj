@@ -128,6 +128,10 @@ interface SavedState {
    * The mpv audio device of each deck.
    */
   outputs?: { preview?: string; live?: string };
+  /**
+   * The volume of each deck, 0 to 100.
+   */
+  volumes?: { preview?: number; live?: number };
   playlists?: StoredPlaylist[];
   nextPlaylistId?: number;
 }
@@ -529,6 +533,15 @@ export class Library {
 
   async setOutput(deck: "preview" | "live", outputId: string) {
     this.#state.outputs = Object.assign({}, this.#state.outputs, { [deck]: outputId });
+    await this.#save();
+  }
+
+  get volumes() {
+    return this.#state.volumes ?? {};
+  }
+
+  async setVolume(deck: "preview" | "live", volume: number) {
+    this.#state.volumes = Object.assign({}, this.#state.volumes, { [deck]: volume });
     await this.#save();
   }
 
