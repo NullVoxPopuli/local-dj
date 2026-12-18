@@ -16,22 +16,24 @@ interface Signature {
   Args: { deck: Deck; label: string };
 }
 
-interface Bar {
-  x: number;
-  y: number;
-  height: number;
-  color: string;
-}
-
 /**
  * Bars mirror around the middle line, in a 1000 by 100 box that stretches to the element.
+ * The bars are one image, not 1000 elements, so a resize or a new play position
+ * does not restyle each bar.
  */
-function barsOf(waveform: Waveform): Bar[] {
-  return waveform.peaks.map((peak, index) => {
-    const height = Math.max(1, (peak / 255) * 100);
+function imageOf(waveform: Waveform): string {
+  const bars = waveform.peaks
+    .map((peak, index) => {
+      const height = Math.max(1, (peak / 255) * 100);
+      const color = waveform.colors[index] ?? "#888888";
 
-    return { x: index, y: 50 - height / 2, height, color: waveform.colors[index] ?? "#888888" };
-  });
+      return `<rect x="${index}" y="${50 - height / 2}" width="0.8" height="${height}" fill="${color}"/>`;
+    })
+    .join("");
+
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 100" preserveAspectRatio="none">${bars}</svg>`;
+
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }
 
 const KEY_STEPS: Record<string, number> = {
@@ -144,40 +146,9 @@ export class WaveformBar extends Component<Signature> {
             <Request @query={{findWaveform @deck.track}}>
               <:loading><span class="line"></span></:loading>
               <:content as |result|>
-                {{#let (barsOf result.data) as |bars|}}
-                  <svg
-                    class="shape"
-                    viewBox="0 0 1000 100"
-                    preserveAspectRatio="none"
-                    aria-hidden="true"
-                  >
-                    {{#each bars as |bar|}}
-                      <rect
-                        x={{bar.x}}
-                        y={{bar.y}}
-                        width="0.8"
-                        height={{bar.height}}
-                        fill={{bar.color}}
-                      />
-                    {{/each}}
-                  </svg>
-                  <svg
-                    class="shape played"
-                    data-test-played
-                    viewBox="0 0 1000 100"
-                    preserveAspectRatio="none"
-                    aria-hidden="true"
-                  >
-                    {{#each bars as |bar|}}
-                      <rect
-                        x={{bar.x}}
-                        y={{bar.y}}
-                        width="0.8"
-                        height={{bar.height}}
-                        fill={{bar.color}}
-                      />
-                    {{/each}}
-                  </svg>
+                {{#let (imageOf result.data) as |image|}}
+                  <img class="shape" src={{image}} alt="" />
+                  <img class="shape played" src={{image}} alt="" data-test-played />
                 {{/let}}
               </:content>
               <:error><span class="line"></span></:error>
@@ -258,6 +229,7 @@ export class WaveformBar extends Component<Signature> {
         inline-size: 100%;
         block-size: 100%;
         opacity: 0.35;
+        pointer-events: none;
       }
 
       /**
