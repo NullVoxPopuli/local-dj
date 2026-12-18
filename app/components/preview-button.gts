@@ -44,12 +44,7 @@ export class PreviewButton extends Component<{
     </Button>
 
     <style scoped>
-      /**
-       * Centered on the capital letters, as nvp.ui centers its own icons.
-       */
       .icon {
-        position: relative;
-        top: calc((1em - 1cap) / 2);
         inline-size: 1.25em;
         block-size: 1.25em;
       }
