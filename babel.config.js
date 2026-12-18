@@ -1,11 +1,14 @@
 import { buildMacros } from "@embroider/macros/babel";
 
+import { setConfig } from "@warp-drive/core/build-config";
 import { scopedCSS } from "ember-scoped-css/babel";
 
 const isProduction = process.env.NODE_ENV === "production";
 
 const macros = buildMacros({
   configure(config) {
+    setConfig(config, { compatWith: "5.9" });
+
     if (process.env.EMBER_ENV === "test") {
       config.enableRuntimeMode();
     }

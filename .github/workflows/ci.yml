@@ -25,4 +25,5 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - uses: wyvox/action-setup-pnpm@v3
+      - run: sudo apt-get update && sudo apt-get install -y mpv dbus
       - run: pnpm test

@@ -1,6 +1,6 @@
 {
   "extends": "@ember/app-tsconfig",
-  "exclude": ["dist", "node_modules"],
+  "exclude": ["dist", "node_modules", "server"],
   "compilerOptions": {
     "allowJs": true,
     "lib": ["esnext", "dom", "dom.iterable"],
@@ -8,8 +8,10 @@
       "ember-source/types",
       "@embroider/core/virtual",
       "unplugin-icons/types/ember",
+      "@svg-jar/plugin/client/ember",
       "vite/client",
-      "@glint/ember-tsc/types"
+      "@glint/ember-tsc/types",
+      "ember-scoped-css/types"
     ]
   },
   "contentMappers": [

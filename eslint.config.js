@@ -12,5 +12,12 @@ import { configs } from "@nullvoxpopuli/eslint-configs";
 export default [
   ...configs.ember(import.meta.dirname),
   // your modifications here
+  {
+    /**
+     * node:test returns promises from describe, test and the hooks, and the runner awaits them.
+     */
+    files: ["server/test/**/*.ts"],
+    rules: { "@typescript-eslint/no-floating-promises": "off" },
+  },
   // see: https://eslint.org/docs/user-guide/configuring/configuration-files#how-do-overrides-work
 ];

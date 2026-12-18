@@ -1,0 +1,75 @@
+@import "nvp.ui/variables.css";
+@import "nvp.ui/focus.css";
+
+body {
+  margin: 0;
+  font-family: var(--font);
+}
+
+svg {
+  flex-shrink: 0;
+}
+
+/**
+ * Browsers give form controls their own small font, so buttons and links
+ * that sit side by side would have different text sizes.
+ */
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+/**
+ * Text fields and selects, in the look of nvp.ui buttons: the same height, radius and theme colors.
+ * Zero specificity, so a component can still set its own layout.
+ * nvp.ui's focus.css draws the focus ring.
+ */
+:where(
+  input:not([type="range"], [type="checkbox"], [type="radio"], [type="file"]),
+  select,
+  textarea
+) {
+  box-sizing: border-box;
+  min-block-size: 2.125rem;
+  padding: var(--padding-1) var(--padding-3);
+  border: var(--border-width) var(--border-style)
+    color-mix(in oklab, var(--color-page-background), var(--color-text) 22%);
+  border-radius: var(--radius);
+  background-color: color-mix(in oklab, var(--color-page-background), var(--color-text) 5%);
+  color: var(--color-text);
+  transition:
+    border-color var(--fade-duration),
+    background-color var(--fade-duration);
+}
+
+:where(input, select, textarea):hover {
+  border-color: color-mix(in oklab, var(--color-page-background), var(--color-text) 40%);
+}
+
+:where(input, select, textarea):focus-visible {
+  border-color: var(--color-primary);
+}
+
+:where(input, textarea)::placeholder {
+  color: color-mix(in oklab, var(--color-text) 45%, transparent);
+}
+
+/**
+ * A chevron made of two triangles, in the text color of the theme.
+ */
+:where(select) {
+  appearance: none;
+  padding-inline-end: 2.25rem;
+  background-image:
+    linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position:
+    calc(100% - 1.15rem) 55%,
+    calc(100% - 0.8rem) 55%;
+  background-size: 0.35rem 0.35rem;
+  background-repeat: no-repeat;
+  cursor: pointer;
+  text-overflow: ellipsis;
+}

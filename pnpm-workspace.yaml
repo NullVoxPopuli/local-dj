@@ -1,0 +1,2 @@
+patchedDependencies:
+  "@svg-jar/plugin@1.2.0": patches/@svg-jar__plugin@1.2.0.patch

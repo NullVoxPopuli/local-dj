@@ -1,3 +1,5 @@
+import "@warp-drive/ember/install";
+
 import { getOwner } from "@ember/owner";
 import {
   currentRouteName,
