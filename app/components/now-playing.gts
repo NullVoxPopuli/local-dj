@@ -132,9 +132,10 @@ export class NowPlaying extends Component<{ Element: HTMLElement }> {
       }
 
       /**
-       * A tall window, such as on a phone, stacks the parts with the art on top.
+       * A window that is not much wider than it is tall stacks the parts with the art on top.
+       * Side by side, the art would take half of the width from the waveform.
        */
-      @container (aspect-ratio < 4 / 5) {
+      @container (aspect-ratio < 2 / 1) {
         .layout {
           --art-size: max(4rem, min(45cqb, 90cqi));
           --seek-time-size: max(0.875rem, min(2.5cqb, 4cqi));
