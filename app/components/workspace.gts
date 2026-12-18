@@ -2,7 +2,7 @@ import Component from "@glimmer/component";
 import { cached } from "@glimmer/tracking";
 import { service } from "@ember/service";
 
-import { Tile, TileTree } from "nvp.ui/tile-tree";
+import { Tile, TileTree, windowShortcuts } from "nvp.ui/tile-tree";
 
 import { Library } from "./library.gts";
 import { LiveList } from "./live-list.gts";
@@ -58,18 +58,18 @@ export class Workspace extends Component<{ Element: HTMLDivElement }> {
       @storageKey="local-dj/layout"
       @defaultLayout={{defaultLayout}}
       ...attributes
-      as |pane|
+      as |pane tile|
     >
       {{#if (eq pane "preview")}}
-        <Tile @title="Preview" @decorations={{false}}>
+        <Tile @title="Preview" @decorations={{false}} {{windowShortcuts tile}}>
           <Library />
         </Tile>
       {{else if (eq pane "live")}}
-        <Tile @title="Live" @decorations={{false}}>
+        <Tile @title="Live" @decorations={{false}} {{windowShortcuts tile}}>
           <LiveList />
         </Tile>
       {{else if (eq pane "now-playing")}}
-        <Tile @title="Now Playing" @decorations={{false}}>
+        <Tile @title="Now Playing" @decorations={{false}} {{windowShortcuts tile}}>
           <NowPlaying />
         </Tile>
       {{else if (eq pane "volumes")}}
@@ -77,6 +77,7 @@ export class Workspace extends Component<{ Element: HTMLDivElement }> {
           @title="Volumes"
           @closeLabel="Close the Volumes tile"
           @onClose={{fn this.tiles.setVolumesOpen false}}
+          {{windowShortcuts tile}}
         >
           <Volumes />
         </Tile>
@@ -87,6 +88,7 @@ export class Workspace extends Component<{ Element: HTMLDivElement }> {
               @title={{playlist.name}}
               @closeLabel="Close the window of {{playlist.name}}"
               @onClose={{fn this.playlists.setOpen playlist false}}
+              {{windowShortcuts tile}}
             >
               <PlaylistPreview @playlist={{playlist}} />
             </Tile>

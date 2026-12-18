@@ -2,6 +2,7 @@ import {
   click,
   currentURL,
   fillIn,
+  focus,
   select,
   triggerEvent,
   triggerKeyEvent,
@@ -393,6 +394,37 @@ module("Application | a DJ set", function (hooks) {
 
     assert.notOk(titles("thead th").includes("Album"));
     assert.ok(titles("thead th").includes("Comment"));
+  });
+
+  test("Alt and a direction key moves the focus and the tiles", async function (assert) {
+    const PREVIEW = "[aria-labelledby=preview-heading]";
+    const LIVE = "[aria-labelledby=live-heading]";
+
+    await visit("/");
+
+    const left = (selector: string) =>
+      document.querySelector(selector)?.getBoundingClientRect().left ?? NaN;
+    const alt = (code: string, shiftKey = false) =>
+      triggerEvent(document.activeElement ?? document.body, "keydown", {
+        code,
+        key: code.slice(3).toLowerCase(),
+        altKey: true,
+        shiftKey,
+      });
+
+    await focus("input[type=search]");
+    await alt("KeyL");
+    assert.dom("[data-test-play-pause]").isFocused("Live has the focus");
+
+    await alt("KeyJ");
+    assert.dom("input[type=search]").isFocused("Preview gets its focus back");
+
+    assert.true(left(PREVIEW) < left(LIVE), "Preview starts on the left");
+    await alt("KeyL", true);
+    await waitUntil(() => left(PREVIEW) > left(LIVE));
+    assert.dom("input[type=search]").isFocused("the moved tile keeps the focus");
+
+    localStorage.removeItem("local-dj/layout");
   });
 
   test("a playlist file opens in its own window, next to the library", async function (assert) {
