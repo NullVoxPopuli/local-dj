@@ -472,6 +472,7 @@ export class Library extends Component<{ Element: HTMLElement }> {
               data-test-max-time
             />
           </div>
+          <span class="columns"><ColumnPicker @columns={{optionalColumns}} /></span>
         </div>
       </header>
 
@@ -495,7 +496,6 @@ export class Library extends Component<{ Element: HTMLElement }> {
           <span class="count">
             {{total this.shown}}
             songs
-            <ColumnPicker @columns={{optionalColumns}} />
           </span>
           <Pagination @totalPages={{totalPages this.shown}} />
         </footer>
@@ -597,6 +597,10 @@ export class Library extends Component<{ Element: HTMLElement }> {
         gap: var(--gap-2) var(--gap-4);
       }
 
+      .columns {
+        margin-inline-start: auto;
+      }
+
       .range {
         display: flex;
         align-items: center;
@@ -609,7 +613,7 @@ export class Library extends Component<{ Element: HTMLElement }> {
       }
 
       .range input {
-        inline-size: 6rem;
+        inline-size: 5rem;
       }
 
       .range input:user-invalid {

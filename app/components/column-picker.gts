@@ -66,11 +66,11 @@ export class ColumnPicker extends Component<Signature> {
       }
 
       /**
-       * The picker is in the footer, so it opens upward, and downward when there is no room.
+       * The button is at the right edge of the filters, so the picker opens down and to the left.
        */
       .picker {
         position-anchor: --column-picker;
-        position-area: block-start span-inline-end;
+        position-area: block-end span-inline-start;
         position-try-fallbacks: flip-block;
         inset: auto;
         margin: var(--gap-1) 0;
