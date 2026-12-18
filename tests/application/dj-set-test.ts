@@ -181,9 +181,17 @@ module("Application | a DJ set", function (hooks) {
     await click("[aria-label='Add Charlie to Live']");
     assert.deepEqual(liveEntries(), ["Alpha:queued", "Bravo:queued", "Charlie:queued"]);
 
+    assert.dom("[data-test-header-remaining]").hasText("–", "no time left with no Live song");
+
     await click("[data-test-play-pause]");
     assert.dom("[data-test-now-playing-title]").hasText("Alpha");
     assert.deepEqual(liveEntries(), ["Alpha:playing", "Bravo:queued", "Charlie:queued"]);
+    await waitUntil(() =>
+      /^-0:5\d$/u.test(document.querySelector("[data-test-header-remaining]")?.textContent ?? ""),
+    );
+    assert
+      .dom("[data-test-header-remaining]")
+      .hasText(/^-0:5\d$/u, "the header counts down the 1:00 song");
     assert.dom("[aria-label='Move Alpha up']").doesNotExist("the playing song has no move buttons");
     assert
       .dom("[aria-label='Remove Alpha from Live']")
@@ -270,7 +278,7 @@ module("Application | a DJ set", function (hooks) {
     assert.dom("[data-test-preview-player]").includesText("Nothing to preview");
   });
 
-  test("Preview and Live each have a volume on the server", async function (assert) {
+  test("the header has both volumes, and opens them in a tile", async function (assert) {
     await visit("/");
 
     const volumes = async () => {
@@ -282,19 +290,29 @@ module("Application | a DJ set", function (hooks) {
       return Object.fromEntries(json.data.map((deck) => [deck.id, deck.attributes.volume]));
     };
 
-    const live = "[aria-labelledby=live-heading] [data-test-volume]";
+    assert.dom("[data-test-volume]").exists({ count: 2 }, "the header has Preview and Live");
+    assert.dom("[aria-labelledby=preview-heading] [data-test-volume]").doesNotExist();
 
-    assert.dom("[data-test-volume]").exists({ count: 2 }, "one slider in Preview, one in Live");
-
-    await fillIn(`[aria-labelledby=preview-heading] [data-test-volume]`, "30");
-    await fillIn(live, "70");
-
+    await fillIn("header [data-test-volume=preview]", "30");
+    await fillIn("header [data-test-volume=live]", "70");
     assert.deepEqual(await volumes(), { preview: 30, live: 70 }, "mpv on the server has them");
-    assert.dom(`[aria-labelledby=preview-heading] [data-test-volume]`).hasValue("30");
-    assert.dom(`[aria-labelledby=preview-heading] output`).hasText("30%");
+    assert.dom("header [data-test-volume=preview] + output").hasText("30%");
 
-    await fillIn(`[aria-labelledby=preview-heading] [data-test-volume]`, "100");
-    await fillIn(live, "100");
+    await click("[data-test-toggle-volumes]");
+    assert.dom("[data-test-toggle-volumes]").hasAria("pressed", "true");
+    assert.dom("[aria-label='Close the Volumes tile']").exists("the Volumes tile is open");
+    assert
+      .dom(".nvp__tile-tree [data-test-volume=live]")
+      .hasValue("70", "the tile shows the same volume");
+
+    await fillIn(".nvp__tile-tree [data-test-volume=live]", "100");
+    assert.dom("header [data-test-volume=live]").hasValue("100", "and the header follows it");
+
+    await click("[aria-label='Close the Volumes tile']");
+    assert.dom(".nvp__tile-tree [data-test-volume]").doesNotExist();
+    assert.dom("[data-test-toggle-volumes]").hasAria("pressed", "false");
+
+    await fillIn("header [data-test-volume=preview]", "100");
   });
 
   test("a playlist file opens in its own window, next to the library", async function (assert) {

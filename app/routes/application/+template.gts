@@ -4,6 +4,7 @@ import { Shell } from "nvp.ui/shell";
 import { ThemeToggle } from "nvp.ui/theme-toggle";
 
 import { FullscreenButton } from "#app/components/fullscreen-button.gts";
+import { HeaderVolumes, RemainingTime } from "#app/components/header-controls.gts";
 import { LibraryFolders } from "#app/components/library-folders.gts";
 import { Workspace } from "#app/components/workspace.gts";
 
@@ -11,11 +12,13 @@ import { Workspace } from "#app/components/workspace.gts";
   {{! Shell keeps the theme class on <body> in step with the ThemeToggle. }}
   <Shell>
     <div class="app">
-      <Header @position="top">
+      <Header class="top" @position="top">
         <:left>
           <h1 class="name">local-dj</h1>
+          <RemainingTime />
         </:left>
         <:right>
+          <HeaderVolumes />
           <LibraryFolders />
           <FullscreenButton @target="workspace" />
           <GitHubButton @repo="NullVoxPopuli/local-dj"><span class="nvp__sr-only">local-dj on GitHub</span></GitHubButton>
@@ -36,8 +39,19 @@ import { Workspace } from "#app/components/workspace.gts";
       block-size: 100dvh;
     }
 
+    /**
+     * On a phone, the buttons go to a second row instead of past the edge of the screen.
+     */
+    @media (width < 30rem) {
+      .top {
+        flex-wrap: wrap;
+        row-gap: var(--gap-2);
+      }
+    }
+
     .name {
       margin: 0;
+      white-space: nowrap;
       font-size: 1.25rem;
     }
 

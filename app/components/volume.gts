@@ -98,7 +98,7 @@ export class Volume extends Component<Signature> {
       <div class="volume" ...attributes>
         <label for={{id}}>
           <VolumeIcon aria-hidden="true" />
-          {{@label}}
+          {{@label}}<span class="nvp__sr-only"> volume</span>
         </label>
         <input
           id={{id}}
@@ -110,7 +110,7 @@ export class Volume extends Component<Signature> {
           aria-valuetext="{{this.value}}%"
           {{on "input" this.move}}
           {{on "change" this.release}}
-          data-test-volume
+          data-test-volume={{@deck.id}}
         />
         <output for={{id}} aria-hidden="true">{{this.value}}%</output>
 
@@ -123,9 +123,9 @@ export class Volume extends Component<Signature> {
     <style scoped>
       .volume {
         display: flex;
-        flex-wrap: wrap;
         align-items: center;
         gap: var(--gap-2);
+        min-inline-size: 0;
       }
 
       label {
@@ -136,7 +136,7 @@ export class Volume extends Component<Signature> {
       }
 
       input {
-        flex: 1 1 8rem;
+        flex: 1 1 6rem;
         min-inline-size: 0;
         accent-color: var(--color-primary);
       }
@@ -151,6 +151,37 @@ export class Volume extends Component<Signature> {
         flex-basis: 100%;
         margin: 0;
         color: var(--color-danger-text);
+      }
+
+      /**
+       * In a wide tile, the sliders start at the same place, one above the other.
+       */
+      @container volumes (orientation: landscape) {
+        label {
+          min-inline-size: 6.5rem;
+        }
+      }
+
+      /**
+       * In a tile that is taller than it is wide, the slider stands up, with 0 at the bottom.
+       */
+      @container volumes (orientation: portrait) {
+        .volume {
+          flex-direction: column;
+          block-size: 100%;
+        }
+
+        input {
+          flex: 1 1 auto;
+          min-block-size: 4rem;
+          inline-size: auto;
+          writing-mode: vertical-lr;
+          direction: rtl;
+        }
+
+        output {
+          text-align: center;
+        }
       }
     </style>
   </template>

@@ -27,7 +27,6 @@ import { OutputPicker } from "./output-picker.gts";
 import { PreviewButton } from "./preview-button.gts";
 import { PreviewPlayer } from "./preview-player.gts";
 import { PreviewTitle } from "./preview-title.gts";
-import { Volume } from "./volume.gts";
 
 import type { TOC } from "@ember/component/template-only";
 import type RouterService from "@ember/routing/router-service";
@@ -370,7 +369,6 @@ export class Library extends Component<{ Element: HTMLElement }> {
           </div>
         {{/if}}
         <OutputPicker @deck={{this.decks.preview}} @label="Preview output" />
-        <Volume @deck={{this.decks.preview}} @label="Preview volume" />
         <PreviewPlayer />
         {{! The search is where the DJ starts, so it has the focus when the page loads. }}
         {{! template-lint-disable no-autofocus-attribute }}
