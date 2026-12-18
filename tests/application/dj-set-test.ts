@@ -204,9 +204,12 @@ module("Application | a DJ set", function (hooks) {
       .dom("[aria-label='Move Bravo up']")
       .hasAttribute("aria-disabled", "", "the first queued song cannot go above the playing song");
 
-    await waitFor("[data-test-waveform] svg rect");
+    await waitFor("[data-test-waveform] [data-test-played]");
     assert.strictEqual(
-      document.querySelectorAll("[data-test-waveform] [data-test-played] rect").length,
+      decodeURIComponent(
+        document.querySelector("[data-test-waveform] [data-test-played]")?.getAttribute("src") ??
+          "",
+      ).match(/<rect /gu)?.length,
       1000,
       "the color waveform of the playing song",
     );
