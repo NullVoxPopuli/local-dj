@@ -234,6 +234,9 @@ async function readTrack(folderId: string, path: string, size: number, mtimeMs: 
   return track;
 }
 
+/**
+ * `key` is the same for two sort texts that sort the same way, such as "title" and " title ".
+ */
 function compareBy(sort: string | undefined) {
   const keys = (sort ?? "")
     .split(",")
@@ -265,8 +268,9 @@ function compareBy(sort: string | undefined) {
   }
 
   const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+  const key = keys.map(({ field, direction }) => (direction < 0 ? `-${field}` : field)).join(",");
 
-  return (a: Track, b: Track) => {
+  const compare = (a: Track, b: Track) => {
     for (const { field, direction } of keys) {
       const left = a[field];
       const right = b[field];
@@ -290,7 +294,14 @@ function compareBy(sort: string | undefined) {
 
     return 0;
   };
+
+  return { key, compare };
 }
+
+/**
+ * A DJ uses few sorts, and each order holds one reference per song.
+ */
+const KEPT_ORDERS = 8;
 
 /**
  * The library folders, the tracks found in them, and the Live list.
@@ -300,6 +311,11 @@ export class Library {
   #file: string;
   #state: SavedState;
   #tracks = new Map<string, Track>();
+  /**
+   * All songs in each sort that a query asked for, by `compareBy` key.
+   * Sorting 100,000 songs takes up to 250 ms, and filtering a sorted list keeps its order.
+   */
+  #orders = new Map<string, Track[]>();
   #saving: Promise<void> = Promise.resolve();
 
   private constructor(file: string, state: SavedState) {
@@ -423,6 +439,8 @@ export class Library {
       if (track.folderId === id) this.#tracks.delete(track.id);
     }
 
+    this.#orders.clear();
+
     this.#state.live = this.#state.live.filter((entry) => this.#tracks.has(entry.trackId));
     await this.#save();
   }
@@ -448,11 +466,14 @@ export class Library {
       }
 
       this.#tracks.set(trackId, await readTrack(folder.id, path, size, mtimeMs));
+      this.#orders.clear();
     }
 
     for (const track of this.#tracks.values()) {
       if (track.folderId === folder.id && !found.has(track.id)) this.#tracks.delete(track.id);
     }
+
+    this.#orders.clear();
 
     this.#state.live = this.#state.live.filter((entry) => this.#tracks.has(entry.trackId));
     folder.scannedAt = new Date().toISOString();
@@ -498,14 +519,13 @@ export class Library {
 
   queryTracks({ q, sort, page = 1, trackIds, minBpm, maxBpm, minTime, maxTime }: TrackQuery) {
     const words = (q ?? "").toLowerCase().split(/\s+/).filter(Boolean);
+    const order = compareBy(sort);
     const source = trackIds
       ? trackIds.map((id) => this.#tracks.get(id)).filter((track): track is Track => Boolean(track))
-      : Array.from(this.#tracks.values());
+      : this.#sorted(order);
     const matches = source.filter((track) => {
-      const text = `${track.title} ${track.artist} ${track.album}`.toLowerCase();
-
       return (
-        words.every((word) => text.includes(word)) &&
+        (words.length === 0 || words.every((word) => this.#searchText(track).includes(word))) &&
         within(track.bpm, minBpm, maxBpm) &&
         within(track.duration, minTime, maxTime)
       );
@@ -514,7 +534,7 @@ export class Library {
     /**
      * A playlist keeps its own order until the DJ sorts it.
      */
-    if (!trackIds || sort) matches.sort(compareBy(sort));
+    if (trackIds && sort) matches.sort(order.compare);
 
     const totalPages = Math.max(1, Math.ceil(matches.length / PAGE_SIZE));
     const current = Math.min(Math.max(1, Math.floor(page) || 1), totalPages);
@@ -525,6 +545,43 @@ export class Library {
       totalPages,
       page: current,
     };
+  }
+
+  /**
+   * A scan makes a new object for a changed song, so the text of an old one is never used again.
+   */
+  #searchTexts = new WeakMap<Track, string>();
+
+  #searchText(track: Track) {
+    let text = this.#searchTexts.get(track);
+
+    if (text === undefined) {
+      text = `${track.title} ${track.artist} ${track.album}`.toLowerCase();
+      this.#searchTexts.set(track, text);
+    }
+
+    return text;
+  }
+
+  #sorted({ key, compare }: ReturnType<typeof compareBy>) {
+    let tracks = this.#orders.get(key);
+
+    if (!tracks) {
+      tracks = Array.from(this.#tracks.values()).sort(compare);
+
+      const oldest = this.#orders.keys().next();
+
+      if (this.#orders.size >= KEPT_ORDERS && !oldest.done) this.#orders.delete(oldest.value);
+    } else {
+      this.#orders.delete(key);
+    }
+
+    /**
+     * Last in the map is the most recent, so the first one is the one to drop.
+     */
+    this.#orders.set(key, tracks);
+
+    return tracks;
   }
 
   get outputs() {
