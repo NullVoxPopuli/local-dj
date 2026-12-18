@@ -72,6 +72,10 @@ export interface Track {
    */
   bpm: number | null;
   year: number | null;
+  /**
+   * The comment tags, one per line. Empty when the file has none.
+   */
+  comment: string;
   hasArt: boolean;
   size: number;
   mtimeMs: number;
@@ -140,7 +144,7 @@ export const PAGE_SIZE = 50;
 
 export const SORTABLE = ["title", "artist", "album", "year", "bpm", "duration"] as const;
 
-const TAG_VERSION = 2;
+const TAG_VERSION = 3;
 
 const AUDIO_EXTENSIONS = new Set([
   ".aac",
@@ -209,6 +213,7 @@ async function readTrack(folderId: string, path: string, size: number, mtimeMs: 
     duration: 0,
     bpm: null,
     year: null,
+    comment: "",
     hasArt: false,
     size,
     mtimeMs,
@@ -224,6 +229,10 @@ async function readTrack(folderId: string, path: string, size: number, mtimeMs: 
     track.duration = format.duration ?? 0;
     track.bpm = common.bpm ? Math.round(common.bpm) : null;
     track.year = common.year ?? null;
+    track.comment = (common.comments ?? [])
+      .map((comment) => comment.text?.trim())
+      .filter(Boolean)
+      .join("\n");
     track.hasArt = Boolean(common.picture?.length);
   } catch {
     /**

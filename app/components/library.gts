@@ -23,6 +23,7 @@ import AddIcon from "~icons/material-symbols/playlist-add";
 import PlaylistIcon from "~icons/material-symbols/queue-music";
 import UploadIcon from "~icons/material-symbols/upload";
 
+import { ColumnPicker } from "./column-picker.gts";
 import { OutputPicker } from "./output-picker.gts";
 import { PreviewButton } from "./preview-button.gts";
 import { PreviewPlayer } from "./preview-player.gts";
@@ -34,6 +35,7 @@ import type { ReactiveDataDocument } from "@warp-drive/core/reactive";
 import type { Track } from "#app/data/schemas.ts";
 import type DecksService from "#app/services/decks.ts";
 import type DiskService from "#app/services/disk.ts";
+import type LibraryColumnsService from "#app/services/library-columns.ts";
 import type PlaylistsService from "#app/services/playlists.ts";
 import type Store from "#app/services/store.ts";
 
@@ -47,6 +49,25 @@ const TitleCell = <template>
   <style scoped>
     .title-cell {
       min-inline-size: 10rem;
+    }
+  </style>
+</template> satisfies TOC<CellSignature<Track>>;
+
+/**
+ * A long comment shows two lines. The whole comment is in the tooltip of the browser.
+ */
+const CommentCell = <template>
+  <span class="comment" title={{@row.data.comment}}>{{@row.data.comment}}</span>
+
+  <style scoped>
+    .comment {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      overflow: hidden;
+      min-inline-size: 10rem;
+      max-inline-size: 24rem;
+      white-space: pre-line;
     }
   </style>
 </template> satisfies TOC<CellSignature<Track>>;
@@ -116,9 +137,19 @@ const columns: TableColumn<Track>[] = [
     nowrap: true,
     value: ({ row }) => row.data.year ?? "—",
   },
+  { key: "comment", name: "Comment", Cell: CommentCell },
   { key: "disk", name: "File", align: "center", Cell: DiskCell },
   { key: "add", name: "Live", align: "center", Cell: AddCell },
 ];
+
+/**
+ * The preview button and the title always show, so a row can always play and be found.
+ */
+const ALWAYS_SHOWN = new Set(["preview", "title"]);
+
+const optionalColumns = columns
+  .filter((column) => !ALWAYS_SHOWN.has(column.key))
+  .map(({ key, name }) => ({ key, name: name ?? key }));
 
 /**
  * Seconds in the URL, shown as "m:ss" in the field.
@@ -143,11 +174,19 @@ function total(result: ReactiveDataDocument<Track[]>) {
 export class Library extends Component<{ Element: HTMLElement }> {
   @service declare decks: DecksService;
   @service declare disk: DiskService;
+  @service("library-columns") declare libraryColumns: LibraryColumnsService;
   @service declare router: RouterService;
   @service declare playlists: PlaylistsService;
   @service declare store: Store;
 
   @tracked loading: Promise<unknown> | undefined;
+
+  @cached
+  get columns() {
+    return columns.filter(
+      (column) => ALWAYS_SHOWN.has(column.key) || this.libraryColumns.isShown(column.key),
+    );
+  }
 
   get load() {
     return this.loading ? getPromiseState(this.loading) : undefined;
@@ -438,7 +477,7 @@ export class Library extends Component<{ Element: HTMLElement }> {
 
       {{#if this.shown}}
         <div class="list" aria-busy={{if this.tracks.reqState.isLoading "true"}}>
-          <Table @caption="Songs" @columns={{columns}} @data={{this.shown.data}}>
+          <Table @caption="Songs" @columns={{this.columns}} @data={{this.shown.data}}>
             <:empty>
               {{#if this.source}}
                 No songs of
@@ -453,7 +492,11 @@ export class Library extends Component<{ Element: HTMLElement }> {
           </Table>
         </div>
         <footer class="list-footer">
-          <span>{{total this.shown}} songs</span>
+          <span class="count">
+            {{total this.shown}}
+            songs
+            <ColumnPicker @columns={{optionalColumns}} />
+          </span>
           <Pagination @totalPages={{totalPages this.shown}} />
         </footer>
       {{else if this.tracks.reqState.isError}}
@@ -589,6 +632,12 @@ export class Library extends Component<{ Element: HTMLElement }> {
         justify-content: space-between;
         gap: var(--gap-2);
         padding-block-start: var(--padding-2);
+      }
+
+      .count {
+        display: flex;
+        align-items: center;
+        gap: var(--gap-2);
       }
     </style>
   </template>

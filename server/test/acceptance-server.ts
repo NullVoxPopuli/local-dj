@@ -18,7 +18,7 @@ const music = join(root, "music");
 
 await writeWav(
   join(music, "alpha.wav"),
-  { title: "Alpha", artist: "Zed", album: "One", bpm: 124, year: 2019 },
+  { title: "Alpha", artist: "Zed", album: "One", bpm: 124, year: 2019, comment: "Peak time, 8A" },
   60,
 );
 await writeWav(

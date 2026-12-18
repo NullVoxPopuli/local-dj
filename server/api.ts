@@ -59,6 +59,7 @@ function trackResource(track: Track) {
       duration: track.duration,
       bpm: track.bpm,
       year: track.year,
+      comment: track.comment ?? "",
       hasArt: track.hasArt,
     },
   };

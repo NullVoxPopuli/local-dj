@@ -7,6 +7,7 @@ interface Tags {
   album?: string;
   bpm?: number;
   year?: number;
+  comment?: string;
 }
 
 function chunk(id: string, data: Buffer) {
@@ -23,12 +24,16 @@ function chunk(id: string, data: Buffer) {
 
 /**
  * An ID3v2.3 tag, which WAV files carry in an "id3 " chunk.
- * RIFF INFO has no BPM field, so BPM and year go here.
+ * RIFF INFO has no BPM field, so BPM, year and comment go here.
  */
 function id3(frames: Record<string, string>) {
   const body = Buffer.concat(
     Object.entries(frames).map(([id, text]) => {
-      const content = Buffer.concat([Buffer.from([0]), Buffer.from(text, "latin1")]);
+      /**
+       * A comment has a language and an empty description before its text.
+       */
+      const prefix = id === "COMM" ? Buffer.from("\0eng\0", "latin1") : Buffer.from([0]);
+      const content = Buffer.concat([prefix, Buffer.from(text, "latin1")]);
       const header = Buffer.alloc(10);
 
       header.write(id, 0, "ascii");
@@ -95,6 +100,7 @@ export async function writeWav(
 
   if (tags.bpm) id3Frames.TBPM = String(tags.bpm);
   if (tags.year) id3Frames.TYER = String(tags.year);
+  if (tags.comment) id3Frames.COMM = tags.comment;
 
   const chunks = [
     Buffer.from("WAVE", "ascii"),
