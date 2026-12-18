@@ -102,6 +102,8 @@ export const DeckSchema = withDefaults({
     { kind: "field", name: "paused" },
     { kind: "field", name: "outputId" },
     { kind: "field", name: "volume" },
+    { kind: "field", name: "gap" },
+    { kind: "field", name: "gapLeft" },
     {
       kind: "belongsTo",
       name: "track",
@@ -127,6 +129,14 @@ export interface Deck {
    * 0 to 100.
    */
   volume: number;
+  /**
+   * Seconds of silence between two songs. Only Live uses it.
+   */
+  gap: number;
+  /**
+   * Seconds until the silence ends and the next song starts. 0 when there is no silence.
+   */
+  gapLeft: number;
   track: Track | null;
   [Type]: "deck";
 }

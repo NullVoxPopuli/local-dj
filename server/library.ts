@@ -136,6 +136,10 @@ interface SavedState {
    * The volume of each deck, 0 to 100.
    */
   volumes?: { preview?: number; live?: number };
+  /**
+   * Seconds of silence between two Live songs.
+   */
+  gap?: number;
   playlists?: StoredPlaylist[];
   nextPlaylistId?: number;
 }
@@ -608,6 +612,15 @@ export class Library {
 
   async setVolume(deck: "preview" | "live", volume: number) {
     this.#state.volumes = Object.assign({}, this.#state.volumes, { [deck]: volume });
+    await this.#save();
+  }
+
+  get gap() {
+    return this.#state.gap ?? 0;
+  }
+
+  async setGap(gap: number) {
+    this.#state.gap = gap;
     await this.#save();
   }
 

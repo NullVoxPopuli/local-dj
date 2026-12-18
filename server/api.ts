@@ -92,6 +92,8 @@ function deckDocument(library: Library, state: DeckState) {
         paused: state.paused,
         outputId: state.outputId,
         volume: state.volume,
+        gap: state.gap,
+        gapLeft: state.gapLeft,
       },
       relationships: {
         track: { data: track ? { type: "track", id: track.id } : null },
@@ -499,6 +501,7 @@ export function createApp(
 
   /**
    * Changes a deck: `paused`, `position` (seconds), `outputId` and `volume` (0 to 100) attributes,
+   * on Live, `gap` (seconds of silence between songs),
    * and on Preview, a `track` relationship that loads and plays that track,
    * or stops and unloads the song when it is `null`.
    */
@@ -515,6 +518,14 @@ export function createApp(
 
     if (typeof attributes.volume === "number") {
       await decks.setVolume(deck.state.id, attributes.volume);
+    }
+
+    if (typeof attributes.gap === "number") {
+      if (deck !== decks.live) {
+        throw new LibraryError(422, "Only Live has silence between songs.");
+      }
+
+      await decks.setGap(attributes.gap);
     }
 
     if (track && track.data === null) {
