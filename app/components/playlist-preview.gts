@@ -212,15 +212,11 @@ export class PlaylistPreview extends Component<{ Args: { playlist: Playlist } }>
       }
 
       .row-icon {
-        position: relative;
-        top: calc((1em - 1cap) / 2);
         inline-size: 1.25em;
         block-size: 1.25em;
       }
 
       .button-icon {
-        position: relative;
-        top: calc((1em - 1cap) / 2);
         inline-size: 1em;
         block-size: 1em;
       }

@@ -183,8 +183,6 @@ class FolderRow extends Component<{ Args: { folder: LibraryFolder } }> {
       }
 
       .button-icon {
-        position: relative;
-        top: calc((1em - 1cap) / 2);
         inline-size: 1em;
         block-size: 1em;
       }
@@ -377,7 +375,7 @@ export class LibraryFolders extends Component {
             @onClick={{this.choose}}
             @disabled={{if this.isBusy "Wait for the folder that is being added"}}
           >
-            <:start><AddFolderIcon class="open-icon" aria-hidden="true" /></:start>
+            <:start><AddFolderIcon class="button-icon" aria-hidden="true" /></:start>
             <:default>Add a folder…</:default>
           </Button>
         </:footer>
