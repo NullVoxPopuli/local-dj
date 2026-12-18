@@ -164,8 +164,10 @@ export class LiveList extends Component<{ Element: HTMLElement }> {
               @pendingLabel="Clearing…"
               data-test-clear-live
             >
-              <ClearIcon class="button-icon" aria-hidden="true" />
-              Clear list
+              <span class="icon-label">
+                <ClearIcon class="button-icon" aria-hidden="true" />
+                Clear list
+              </span>
             </InlineConfirmButton>
           </div>
         </div>
@@ -297,6 +299,13 @@ export class LiveList extends Component<{ Element: HTMLElement }> {
       .button-icon {
         inline-size: 1em;
         block-size: 1em;
+      }
+
+      /* InlineConfirmButton has no <:start> block, so the icon shares the text span and misses the button gap. */
+      .icon-label {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--gap);
       }
 
       h2 {
