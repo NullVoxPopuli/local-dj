@@ -70,3 +70,15 @@ export function removeLiveEntry(entry: LiveEntry): RequestInfo {
     cacheOptions: { types },
   };
 }
+
+/**
+ * Removes every song from Live except the one that is playing.
+ */
+export function clearLiveEntries() {
+  return withReactiveResponse<LiveEntry[]>({
+    url: "/api/live-entries",
+    method: "DELETE",
+    op: "deleteRecord",
+    cacheOptions: { types },
+  });
+}

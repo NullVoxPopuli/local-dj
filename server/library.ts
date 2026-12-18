@@ -835,6 +835,14 @@ export class Library {
   }
 
   /**
+   * The playing song stays, so the music does not stop.
+   */
+  async clearEntries() {
+    this.#state.live = this.#state.live.filter((entry) => entry.status === "playing");
+    await this.#save();
+  }
+
+  /**
    * The song that played before is done, and the new song moves up to play right after it.
    */
   async play(id: string) {
