@@ -399,6 +399,29 @@ describe("tracks", () => {
     assert.equal(status, 422);
   });
 
+  test("a scan updates the sorted lists that a query asked for before", async () => {
+    const folderId = (await call<Resource[]>("GET", "/library-folders")).json.data[0]?.id;
+    const titles = async (query: string) =>
+      (await call<Resource[]>("GET", `/tracks${query}`)).json.data.map((track) =>
+        String(track.attributes.title),
+      );
+
+    const before = { title: await titles("?sort=title"), artist: await titles("") };
+    const added = join(musicFolder, "aardvark.wav");
+
+    await writeWav(added, { title: "Aardvark", artist: "Zz Top" }, 1);
+    await call("POST", `/library-folders/${folderId}/scan`);
+
+    assert.deepEqual(await titles("?sort=title"), ["Aardvark"].concat(before.title));
+    assert.deepEqual(await titles(""), before.artist.concat("Aardvark"));
+
+    await unlink(added);
+    await call("POST", `/library-folders/${folderId}/scan`);
+
+    assert.deepEqual(await titles("?sort=title"), before.title);
+    assert.deepEqual(await titles(""), before.artist);
+  });
+
   test("a second scan drops removed files", async () => {
     const folders = (await call<Resource[]>("GET", "/library-folders")).json.data;
 
