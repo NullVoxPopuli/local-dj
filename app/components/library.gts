@@ -347,7 +347,7 @@ export class Library extends Component<{ Element: HTMLElement }> {
               data-state={{if this.noDialog "suggested"}}
               title="Load a playlist file from this device"
             >
-              <UploadIcon class="button-icon" aria-hidden="true" />
+              <span><UploadIcon class="button-icon" aria-hidden="true" /></span>
               <span class="nvp__button__text">From this device</span>
               <input
                 class="file"
@@ -572,8 +572,6 @@ export class Library extends Component<{ Element: HTMLElement }> {
       }
 
       .button-icon {
-        position: relative;
-        top: calc((1em - 1cap) / 2);
         inline-size: 1em;
         block-size: 1em;
       }

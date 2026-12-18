@@ -59,8 +59,6 @@ export class ColumnPicker extends Component<Signature> {
       }
 
       .icon {
-        position: relative;
-        top: calc((1em - 1cap) / 2);
         inline-size: 1em;
         block-size: 1em;
       }
