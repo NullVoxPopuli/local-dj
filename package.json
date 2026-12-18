@@ -4,7 +4,7 @@
   "private": true,
   "description": "Preview and play local music for an event",
   "repository": "https://github.com/NullVoxPopuli/local-dj",
-  "license": "MIT",
+  "license": "AGPL-3.0-only",
   "author": "",
   "type": "module",
   "imports": {
