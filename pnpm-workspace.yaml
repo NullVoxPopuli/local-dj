@@ -1,5 +1,5 @@
 patchedDependencies:
   "@svg-jar/plugin@1.2.0": patches/@svg-jar__plugin@1.2.0.patch
 overrides:
-  # nvp.ui asks for ^0.68.0, and one copy keeps all popovers on CSS anchor positioning.
-  ember-primitives: ^0.69.0
+  # ember-mobile-menu (from nvp.ui) asks for ^0.53.0. One copy keeps the bundle small.
+  ember-primitives: ^0.69.1
