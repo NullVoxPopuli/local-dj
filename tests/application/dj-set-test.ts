@@ -285,9 +285,6 @@ module("Application | a DJ set", function (hooks) {
       "Export playlist downloads the set in order",
     );
 
-    await click("[aria-label='Remove Bravo from Live']");
-    assert.deepEqual(liveEntries(), ["Alpha:played", "Charlie:playing"]);
-
     const opened: unknown[][] = [];
     const open = window.open.bind(window);
 
@@ -311,19 +308,31 @@ module("Application | a DJ set", function (hooks) {
     assert.dom("[data-test-now-playing-title]").hasText("Charlie", "the song that the room hears");
     assert.deepEqual(
       titles("[data-test-history-title]"),
-      ["Alpha"],
-      "the songs that played, and not the songs that come next",
+      ["Alpha", "Charlie"],
+      "the songs that played and the playing song, and not the songs that come next",
     );
+    assert
+      .dom("[data-test-history-entry][data-status=playing]")
+      .includesText("Charlie", "the playing song is last");
+    assert
+      .dom("[data-test-history-entry][data-status=playing] [data-test-currently-playing]")
+      .hasText("Currently playing");
+    assert.dom("[data-test-currently-playing]").exists({ count: 1 });
     assert.dom("[data-test-live-entry]").doesNotExist("the display has no Live list");
 
     await fetch("/api/decks/live/next", { method: "POST" });
-    await waitUntil(() => titles("[data-test-history-title]").length === 2, { timeout: 5000 });
+    await waitUntil(() => titles("[data-test-history-title]").length === 3, { timeout: 5000 });
     assert.deepEqual(
       titles("[data-test-history-title]"),
-      ["Charlie", "Alpha"],
-      "the display follows the server, the last song first",
+      ["Alpha", "Charlie", "Bravo"],
+      "the display follows the server",
     );
-    assert.dom("[data-test-now-playing-title]").doesNotExist("nothing is left to play");
+    assert.dom("[data-test-history-entry][data-status=playing]").includesText("Bravo");
+
+    await visit("/");
+    await click("[aria-label='Add Alpha to Live']");
+    await click("[aria-label='Remove Alpha from Live']");
+    assert.deepEqual(liveEntries(), ["Alpha:played", "Charlie:played", "Bravo:playing"]);
   });
 
   test("Preview plays on the server while Live keeps its song", async function (assert) {
