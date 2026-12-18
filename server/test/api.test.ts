@@ -780,6 +780,20 @@ describe("decks", () => {
     await setGap(0);
   });
 
+  test("clearing Live removes every song but the playing one, which keeps playing", async () => {
+    await queue("bravo");
+
+    const playing = (await liveOrder()).filter((entry) => entry.endsWith(":playing"));
+
+    assert.ok((await liveOrder()).length > 2);
+
+    const { status } = await call("DELETE", "/live-entries");
+
+    assert.equal(status, 200);
+    assert.deepEqual(await liveOrder(), playing);
+    assert.equal((await deck("live")).title, "Alpha");
+  });
+
   test("next with nothing queued stops Live and marks the song as played", async () => {
     const { json } = await call("POST", "/decks/live/next");
 

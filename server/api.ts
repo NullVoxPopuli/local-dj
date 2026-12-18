@@ -417,18 +417,16 @@ export function createApp(
     return c.json(playlistDocument(library, playlist), 200, { "Content-Type": JSON_API });
   });
 
-  api.get("/live-entries", (c) => {
+  function liveDocument() {
     const trackIds = new Set(library.live.map((entry) => entry.trackId));
 
-    return c.json(
-      {
-        data: library.live.map((entry) => entryResource(library, entry)),
-        included: Array.from(trackIds, (id) => trackResource(library.track(id))),
-      },
-      200,
-      { "Content-Type": JSON_API },
-    );
-  });
+    return {
+      data: library.live.map((entry) => entryResource(library, entry)),
+      included: Array.from(trackIds, (id) => trackResource(library.track(id))),
+    };
+  }
+
+  api.get("/live-entries", (c) => c.json(liveDocument(), 200, { "Content-Type": JSON_API }));
 
   api.post("/live-entries", async (c) => {
     const data = await body(c.req.raw);
@@ -468,6 +466,16 @@ export function createApp(
     await library.removeEntry(c.req.param("id"));
 
     return c.body(null, 204);
+  });
+
+  /**
+   * Answers with the list that is left, because a change with no record needs a document.
+   */
+  api.delete("/live-entries", async (c) => {
+    await library.clearEntries();
+    decks.emit("live");
+
+    return c.json(liveDocument(), 200, { "Content-Type": JSON_API });
   });
 
   api.get("/outputs", async (c) => {

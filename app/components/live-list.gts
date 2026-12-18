@@ -5,10 +5,12 @@ import { service } from "@ember/service";
 import { Request } from "@warp-drive/ember";
 import { Badge } from "nvp.ui/badge";
 import { Button } from "nvp.ui/button";
+import { InlineConfirmButton } from "nvp.ui/inline-confirm-button";
 import { StatusBar } from "nvp.ui/status-bar";
 import { getPromiseState } from "reactiveweb/get-promise-state";
 
 import {
+  clearLiveEntries,
   moveLiveEntry,
   playLiveEntry,
   queryLiveEntries,
@@ -19,6 +21,7 @@ import { formatTime } from "#app/utils/time.ts";
 import DownIcon from "~icons/material-symbols/arrow-downward";
 import UpIcon from "~icons/material-symbols/arrow-upward";
 import CloseIcon from "~icons/material-symbols/close";
+import ClearIcon from "~icons/material-symbols/delete-sweep";
 import ExportIcon from "~icons/material-symbols/download";
 import PauseIcon from "~icons/material-symbols/pause";
 import NowIcon from "~icons/material-symbols/play-arrow";
@@ -108,6 +111,17 @@ export class LiveList extends Component<{ Element: HTMLElement }> {
 
   remove = (entry: LiveEntry) => this.#run(this.store.request(removeLiveEntry(entry)));
 
+  /**
+   * Returned too, so the confirm step shows that it is working until the server answers.
+   */
+  clear = () => {
+    const change = this.store.request(clearLiveEntries());
+
+    this.#run(change);
+
+    return change;
+  };
+
   <template>
     <section class="live" aria-labelledby="live-heading" ...attributes>
       <header class="panel-header">
@@ -143,6 +157,16 @@ export class LiveList extends Component<{ Element: HTMLElement }> {
               <span><ExportIcon class="button-icon" aria-hidden="true" /></span>
               <span class="nvp__button__text">Export playlist</span>
             </a>
+            <InlineConfirmButton
+              @onConfirm={{this.clear}}
+              @tooltip="The playing song stays"
+              @confirmLabel="Clear"
+              @pendingLabel="Clearing…"
+              data-test-clear-live
+            >
+              <ClearIcon class="button-icon" aria-hidden="true" />
+              Clear list
+            </InlineConfirmButton>
           </div>
         </div>
         <OutputPicker @deck={{this.decks.live}} @label="Live output" />

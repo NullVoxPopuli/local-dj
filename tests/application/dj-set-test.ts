@@ -593,4 +593,23 @@ module("Application | a DJ set", function (hooks) {
     await click("[data-confirm]");
     assert.dom("[data-test-source]").doesNotExist("a forgotten playlist leaves no source to pick");
   });
+
+  test("Clear list empties Live, but the playing song stays", async function (assert) {
+    await visit("/");
+    await click("[aria-label='Add Alpha to Live']");
+
+    const playing = liveEntries().filter((entry) => entry.endsWith(":playing"));
+
+    assert.strictEqual(playing.length, 1, "a song plays");
+    assert.true(liveEntries().length > 1, "with other songs in the list");
+
+    await click("[data-test-clear-live]");
+    await waitUntil(
+      () => document.querySelector("[data-confirm]")?.getAttribute("aria-disabled") !== "true",
+    );
+    await click("[data-confirm]");
+    await waitUntil(() => liveEntries().length === 1, { timeout: 5000 });
+
+    assert.deepEqual(liveEntries(), playing);
+  });
 });
