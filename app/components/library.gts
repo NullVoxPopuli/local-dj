@@ -43,15 +43,9 @@ const PreviewCell = <template><PreviewButton @track={{@row.data}} /></template> 
   CellSignature<Track>
 >;
 
-const TitleCell = <template>
-  <PreviewTitle class="title-cell" @track={{@row.data}} />
-
-  <style scoped>
-    .title-cell {
-      min-inline-size: 10rem;
-    }
-  </style>
-</template> satisfies TOC<CellSignature<Track>>;
+const TitleCell = <template><PreviewTitle @track={{@row.data}} /></template> satisfies TOC<
+  CellSignature<Track>
+>;
 
 /**
  * A long comment shows two lines. The whole comment is in the tooltip of the browser.
@@ -65,8 +59,6 @@ const CommentCell = <template>
       -webkit-box-orient: vertical;
       -webkit-line-clamp: 2;
       overflow: hidden;
-      min-inline-size: 10rem;
-      max-inline-size: 24rem;
       white-space: pre-line;
     }
   </style>
@@ -109,11 +101,12 @@ class DiskCell extends Component<CellSignature<Track>> {
 }
 
 const columns: TableColumn<Track>[] = [
-  { key: "preview", name: "Preview", align: "center", Cell: PreviewCell },
+  { key: "preview", name: "Preview", align: "center", width: 88, Cell: PreviewCell },
   {
     key: "bpm",
     name: "BPM",
     sortable: true,
+    width: 80,
     align: "end",
     nowrap: true,
     value: ({ row }) => row.data.bpm ?? "—",
@@ -122,24 +115,27 @@ const columns: TableColumn<Track>[] = [
     key: "duration",
     name: "Time",
     sortable: true,
+    width: 80,
     align: "end",
     nowrap: true,
     value: ({ row }) => formatTime(row.data.duration),
   },
-  { key: "title", name: "Title", sortable: true, Cell: TitleCell },
-  { key: "artist", name: "Artist", sortable: true },
-  { key: "album", name: "Album", sortable: true },
+  { key: "title", name: "Title", sortable: true, resizable: true, Cell: TitleCell },
+  { key: "artist", name: "Artist", sortable: true, resizable: true },
+  { key: "album", name: "Album", sortable: true, resizable: true },
   {
     key: "year",
     name: "Year",
     sortable: true,
+    resizable: true,
+    width: 80,
     align: "end",
     nowrap: true,
     value: ({ row }) => row.data.year ?? "—",
   },
-  { key: "comment", name: "Comment", Cell: CommentCell },
-  { key: "disk", name: "File", align: "center", Cell: DiskCell },
-  { key: "add", name: "Live", align: "center", Cell: AddCell },
+  { key: "comment", name: "Comment", resizable: true, Cell: CommentCell },
+  { key: "disk", name: "File", align: "center", width: 64, Cell: DiskCell },
+  { key: "add", name: "Live", align: "center", width: 64, Cell: AddCell },
 ];
 
 /**
