@@ -31,6 +31,7 @@ async function toneTrack(name: string, frequency: number): Promise<Track> {
     duration: 4,
     bpm: null,
     year: null,
+    comment: "",
     hasArt: false,
     size,
     mtimeMs,

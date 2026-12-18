@@ -11,6 +11,7 @@ export const TrackSchema = withDefaults({
     { kind: "field", name: "duration" },
     { kind: "field", name: "bpm" },
     { kind: "field", name: "year" },
+    { kind: "field", name: "comment" },
     { kind: "field", name: "hasArt" },
   ],
 });
@@ -29,6 +30,10 @@ export interface Track {
    */
   bpm: number | null;
   year: number | null;
+  /**
+   * The comment tags, one per line. Empty when the file has none.
+   */
+  comment: string;
   hasArt: boolean;
   [Type]: "track";
 }

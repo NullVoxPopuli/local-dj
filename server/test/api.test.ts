@@ -86,7 +86,7 @@ before(async () => {
 
   await writeWav(
     join(musicFolder, "a.wav"),
-    { title: "Alpha", artist: "Zed", album: "One", bpm: 124, year: 2019 },
+    { title: "Alpha", artist: "Zed", album: "One", bpm: 124, year: 2019, comment: "Peak time, 8A" },
     10,
   );
   await writeWav(
@@ -320,6 +320,20 @@ describe("tracks", () => {
     );
   });
 
+  test("reads the comment tag", async () => {
+    const { json } = await call<Resource[]>("GET", "/tracks?sort=title");
+
+    assert.deepEqual(
+      json.data.map((track) => [track.attributes.title, track.attributes.comment]),
+      [
+        ["Alpha", "Peak time, 8A"],
+        ["Bravo", ""],
+        ["Charlie", ""],
+        ["untagged song", ""],
+      ],
+    );
+  });
+
   test("sorts by BPM, with songs without a BPM last in both directions", async () => {
     const titles = async (sort: string) =>
       (await call<Resource[]>("GET", `/tracks?sort=${sort},title`)).json.data.map(
@@ -359,6 +373,7 @@ describe("tracks", () => {
       delete track.tagVersion;
       delete track.bpm;
       delete track.year;
+      delete track.comment;
     }
 
     await mkdir(oldData, { recursive: true });
@@ -373,6 +388,7 @@ describe("tracks", () => {
 
     assert.equal(library.outdatedFolders.length, 0);
     assert.equal(library.queryTracks({ q: "alpha" }).tracks[0]?.bpm, 124);
+    assert.equal(library.queryTracks({ q: "alpha" }).tracks[0]?.comment, "Peak time, 8A");
   });
 
   test("filters by words in title, artist and album", async () => {

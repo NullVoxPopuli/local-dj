@@ -29,6 +29,10 @@ function liveEntries() {
 module("Application | a DJ set", function (hooks) {
   setupApplicationTest(hooks);
 
+  hooks.afterEach(function () {
+    localStorage.removeItem("local-dj/hidden-columns");
+  });
+
   test("the library lists every song, and searches and sorts on the server", async function (assert) {
     await visit("/");
 
@@ -313,6 +317,41 @@ module("Application | a DJ set", function (hooks) {
     assert.dom("[data-test-toggle-volumes]").hasAria("pressed", "false");
 
     await fillIn("header [data-test-volume=preview]", "100");
+  });
+
+  test("the DJ picks the columns, and the Comment column starts hidden", async function (assert) {
+    localStorage.removeItem("local-dj/hidden-columns");
+    await visit("/");
+
+    const headers = () => titles("thead th");
+    const cellsOf = (name: string) =>
+      titles(`tbody tr td:nth-child(${headers().indexOf(name) + 1})`);
+
+    assert.notOk(headers().includes("Comment"), "no Comment column at first");
+
+    await click("[data-test-columns]");
+    assert.dom("[data-test-column-toggle=comment]").isNotChecked();
+    assert.dom("[data-test-column-toggle=title]").doesNotExist("the title always shows");
+
+    await click("[data-test-column-toggle=comment]");
+    assert.deepEqual(cellsOf("Comment"), ["", "", "Peak time, 8A"], "the comment tag, by artist");
+
+    await click("[data-test-column-toggle=artist]");
+    assert.notOk(headers().includes("Artist"), "the Artist column is hidden");
+
+    assert.strictEqual(
+      localStorage.getItem("local-dj/hidden-columns"),
+      '["artist"]',
+      "the browser keeps the choice",
+    );
+  });
+
+  test("the columns that the browser kept stay hidden", async function (assert) {
+    localStorage.setItem("local-dj/hidden-columns", '["album"]');
+    await visit("/");
+
+    assert.notOk(titles("thead th").includes("Album"));
+    assert.ok(titles("thead th").includes("Comment"));
   });
 
   test("a playlist file opens in its own window, next to the library", async function (assert) {
