@@ -335,6 +335,40 @@ module("Application | a DJ set", function (hooks) {
     assert.deepEqual(liveEntries(), ["Alpha:played", "Charlie:played", "Bravo:playing"]);
   });
 
+  test("a silence between songs counts down, then the next song plays", async function (assert) {
+    await visit("/");
+    assert.dom("[data-test-silence-gap]").hasValue("0", "no silence at the start");
+
+    await click("[aria-label='Add Charlie to Live']");
+    await click("[aria-label='Add Alpha to Live']");
+    await click("[aria-label='Play Charlie now']");
+    assert.dom("[data-test-now-playing-title]").hasText("Charlie");
+    await fillIn("[data-test-silence-gap]", "2");
+    assert.dom("[data-test-silence-left]").doesNotExist("the silence waits for the song to end");
+
+    await triggerKeyEvent("[data-test-waveform]", "keydown", "End");
+    await waitFor("[data-test-silence-left]", { timeout: 5000 });
+    assert.dom("[data-test-silence-left]").hasText(/^Next song in 0:0[12]$/u);
+    assert.dom("[data-test-now-playing-silence]").hasText(/^Next song in 0:0[12]$/u);
+    assert.dom("[data-test-silence-progress]").exists({ count: 2 });
+    await waitUntil(() => liveEntries().at(-2) === "Charlie:played", { timeout: 5000 });
+    assert.deepEqual(
+      liveEntries().slice(-2),
+      ["Charlie:played", "Alpha:queued"],
+      "the song that ended is played, and the next one waits",
+    );
+
+    await waitUntil(
+      () => document.querySelector("[data-test-now-playing-title]")?.textContent === "Alpha",
+      { timeout: 5000 },
+    );
+    assert.dom("[data-test-silence-left]").doesNotExist();
+    await waitUntil(() => liveEntries().at(-1) === "Alpha:playing", { timeout: 5000 });
+    assert.deepEqual(liveEntries().slice(-2), ["Charlie:played", "Alpha:playing"]);
+
+    await fillIn("[data-test-silence-gap]", "0");
+  });
+
   test("Preview plays on the server while Live keeps its song", async function (assert) {
     await visit("/");
 

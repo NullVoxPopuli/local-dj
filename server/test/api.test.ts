@@ -71,6 +71,8 @@ async function deck(id: "preview" | "live") {
     title: track?.attributes.title,
     paused: found?.attributes.paused,
     position: Number(found?.attributes.position),
+    gap: found?.attributes.gap,
+    gapLeft: Number(found?.attributes.gapLeft),
   };
 }
 
@@ -701,6 +703,81 @@ describe("decks", () => {
       `${order.at(-2)?.split(":")[0]}:played`,
       `${json.data.id}:playing`,
     ]);
+  });
+
+  async function queue(title: string) {
+    await call("POST", "/live-entries", {
+      type: "live-entry",
+      relationships: { track: { data: { type: "track", id: await trackId(title) } } },
+    });
+  }
+
+  function setGap(gap: number) {
+    return call("PATCH", "/decks/live", { type: "deck", id: "live", attributes: { gap } });
+  }
+
+  test("with a gap, Live is silent between songs, then plays the next song", async () => {
+    await queue("charlie");
+
+    const { json } = await setGap(1);
+
+    assert.equal(json.data.attributes.gap, 1);
+
+    await call("PATCH", "/decks/live", {
+      type: "deck",
+      id: "live",
+      attributes: { position: 19.5 },
+    });
+    await waitFor(async () => (await deck("live")).gapLeft > 0, "the silence");
+
+    const silent = await deck("live");
+
+    assert.equal(silent.title, undefined, "no song plays during the silence");
+    assert.ok(silent.gapLeft <= 1);
+    assert.ok(
+      (await liveOrder()).every((entry) => !entry.endsWith(":playing")),
+      "the song that ended is marked as played",
+    );
+
+    await waitFor(async () => (await deck("live")).title === "Charlie", "Charlie to play");
+    assert.equal((await deck("live")).gapLeft, 0);
+  });
+
+  test("the gap is kept after a restart, and only Live has one", async () => {
+    const restarted = await Decks.start(await Library.open(join(root, "data")), {
+      mpvArgs: ["--ao=null"],
+    });
+
+    try {
+      assert.equal(restarted.live.state.gap, 1);
+    } finally {
+      restarted.close();
+    }
+
+    const { status } = await call("PATCH", "/decks/preview", {
+      type: "deck",
+      id: "preview",
+      attributes: { gap: 5 },
+    });
+
+    assert.equal(status, 422);
+  });
+
+  test("Next during the silence plays the next song at once", async () => {
+    await queue("alpha");
+    await setGap(60);
+    await call("PATCH", "/decks/live", {
+      type: "deck",
+      id: "live",
+      attributes: { position: 29.5 },
+    });
+    await waitFor(async () => (await deck("live")).gapLeft > 0, "the silence");
+
+    const { json } = await call("POST", "/decks/live/next");
+
+    assert.equal(json.data.attributes.gapLeft, 0);
+    assert.equal((await deck("live")).title, "Alpha");
+    await setGap(0);
   });
 
   test("next with nothing queued stops Live and marks the song as played", async () => {

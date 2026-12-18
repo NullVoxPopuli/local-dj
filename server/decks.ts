@@ -23,7 +23,9 @@ export class Decks extends EventEmitter<{ deck: [DeckState]; live: [] }> {
     }
 
     live.on("ended", () => {
-      this.next().catch((error: unknown) => console.error("Could not play the next song.", error));
+      this.#ended().catch((error: unknown) =>
+        console.error("Could not play the next song.", error),
+      );
     });
   }
 
@@ -36,7 +38,12 @@ export class Decks extends EventEmitter<{ deck: [DeckState]; live: [] }> {
         outputId: outputs.preview,
         volume: volumes.preview,
       }),
-      await Deck.start("live", { ...options, outputId: outputs.live, volume: volumes.live }),
+      await Deck.start("live", {
+        ...options,
+        outputId: outputs.live,
+        volume: volumes.live,
+        gap: library.gap,
+      }),
     );
 
     await decks.#restore();
@@ -78,7 +85,39 @@ export class Decks extends EventEmitter<{ deck: [DeckState]; live: [] }> {
     await this.#library.setVolume(id, deck.state.volume);
   }
 
+  async setGap(gap: number) {
+    this.live.setGap(gap);
+    await this.#library.setGap(this.live.state.gap);
+  }
+
+  /**
+   * With a gap, the song that ended is marked as played and Live is silent for the gap,
+   * so the dancers can leave or join the floor. The next song is picked after the gap,
+   * so a change to the list during the silence counts.
+   */
+  async #ended() {
+    const hasQueued = this.#library.live.some((entry) => entry.status === "queued");
+
+    if (this.live.state.gap > 0 && hasQueued) {
+      await this.#finishPlaying();
+      await this.live.stop();
+      this.emit("live");
+
+      if (!(await this.live.silence())) return;
+    }
+
+    await this.next();
+  }
+
+  async #finishPlaying() {
+    const playing = this.#library.live.find((entry) => entry.status === "playing");
+
+    if (playing) await this.#library.finish(playing.id);
+  }
+
   async playEntry(entryId: string) {
+    this.live.endSilence();
+
     const entry = await this.#library.play(entryId);
 
     await this.live.load(this.#library.track(entry.trackId), { paused: false });
@@ -88,6 +127,8 @@ export class Decks extends EventEmitter<{ deck: [DeckState]; live: [] }> {
   }
 
   async next() {
+    this.live.endSilence();
+
     const upNext = this.#library.live.find((entry) => entry.status === "queued");
 
     if (upNext) {
@@ -96,10 +137,7 @@ export class Decks extends EventEmitter<{ deck: [DeckState]; live: [] }> {
       return;
     }
 
-    const playing = this.#library.live.find((entry) => entry.status === "playing");
-
-    if (playing) await this.#library.finish(playing.id);
-
+    await this.#finishPlaying();
     await this.live.stop();
     this.emit("live");
   }

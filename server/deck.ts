@@ -18,6 +18,14 @@ export interface DeckState {
    * 0 to 100, as mpv's `volume`.
    */
   volume: number;
+  /**
+   * Seconds of silence between two songs. Only Live uses it.
+   */
+  gap: number;
+  /**
+   * Seconds until the silence ends and the next song starts. 0 when there is no silence.
+   */
+  gapLeft: number;
 }
 
 export interface Output {
@@ -28,6 +36,7 @@ export interface Output {
 export interface DeckOptions {
   outputId?: string;
   volume?: number;
+  gap?: number;
   /**
    * Extra mpv arguments. Tests pass `--ao=null`, which plays in real time to no device.
    */
@@ -88,6 +97,13 @@ export function clampVolume(volume: number) {
   return Math.round(Math.min(Math.max(volume, 0), 100));
 }
 
+/**
+ * Whole seconds, up to 5 minutes.
+ */
+export function clampGap(gap: number) {
+  return Math.round(Math.min(Math.max(gap, 0), 300));
+}
+
 let started = 0;
 
 /**
@@ -128,15 +144,24 @@ export class Deck extends EventEmitter<{ change: [DeckState]; ended: [] }> {
   #nextRequest = 1;
   #buffer = "";
   #lastPositionEmit = 0;
+  #silence: { timer: NodeJS.Timeout; done: (ended: boolean) => void } | undefined;
 
   private constructor(
     id: DeckId,
     process: ChildProcess,
     socket: Socket,
-    options: { outputId: string; volume: number },
+    options: { outputId: string; volume: number; gap: number },
   ) {
     super();
-    this.state = { id, trackId: null, position: 0, duration: 0, paused: true, ...options };
+    this.state = {
+      id,
+      trackId: null,
+      position: 0,
+      duration: 0,
+      paused: true,
+      gapLeft: 0,
+      ...options,
+    };
     this.#process = process;
     this.#socket = socket;
     socket.setEncoding("utf8");
@@ -169,6 +194,7 @@ export class Deck extends EventEmitter<{ change: [DeckState]; ended: [] }> {
     const deck = new Deck(id, child, await Promise.race([connect(path), failed]), {
       outputId,
       volume,
+      gap: clampGap(options.gap ?? 0),
     });
 
     await deck.#command("observe_property", 1, "time-pos");
@@ -284,6 +310,51 @@ export class Deck extends EventEmitter<{ change: [DeckState]; ended: [] }> {
     this.#changed();
   }
 
+  setGap(gap: number) {
+    this.state.gap = clampGap(gap);
+    this.#changed();
+  }
+
+  /**
+   * Counts down the gap. Resolves `true` when the silence ends, and `false` when
+   * `endSilence` stops it first. The gap is read on each tick, so a change applies at once.
+   */
+  silence() {
+    this.endSilence();
+
+    const start = Date.now();
+
+    return new Promise<boolean>((resolve) => {
+      const tick = () => {
+        this.state.gapLeft = Math.max(0, this.state.gap - (Date.now() - start) / 1000);
+        this.#changed();
+
+        if (this.state.gapLeft === 0) this.#finishSilence(true);
+      };
+
+      this.#silence = { timer: setInterval(tick, POSITION_INTERVAL), done: resolve };
+      tick();
+    });
+  }
+
+  endSilence() {
+    if (!this.#silence) return;
+
+    this.state.gapLeft = 0;
+    this.#finishSilence(false);
+    this.#changed();
+  }
+
+  #finishSilence(ended: boolean) {
+    const silence = this.#silence;
+
+    if (!silence) return;
+
+    this.#silence = undefined;
+    clearInterval(silence.timer);
+    silence.done(ended);
+  }
+
   async stop() {
     await this.#command("stop");
     this.state.trackId = null;
@@ -300,6 +371,7 @@ export class Deck extends EventEmitter<{ change: [DeckState]; ended: [] }> {
   }
 
   close() {
+    this.endSilence();
     this.#socket.destroy();
     this.#process.kill();
   }

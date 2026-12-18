@@ -84,6 +84,8 @@ export default class DecksService extends Service {
 
   setVolume = (deck: Deck, volume: number) => this.store.request(updateDeck(deck, { volume }));
 
+  setGap = (gap: number) => this.store.request(updateDeck(this.live, { gap }));
+
   next = () => this.store.request(playNextLive(this.live));
 
   willDestroy() {

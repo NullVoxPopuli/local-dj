@@ -4,6 +4,7 @@ import { service } from "@ember/service";
 import { artURL } from "#app/builders/tracks.ts";
 import MusicIcon from "~icons/material-symbols/music-note";
 
+import { nextSongIn, SilenceProgress } from "./silence.gts";
 import { WaveformBar } from "./waveform-bar.gts";
 
 import type DecksService from "#app/services/decks.ts";
@@ -44,7 +45,14 @@ export class NowPlaying extends Component<{ Element: HTMLElement }> {
         </div>
 
         <div class="song" aria-live="polite">
-          {{#if this.track}}
+          {{#if this.deck.gapLeft}}
+            {{! The live region announces the silence once, not each second of it. }}
+            <p class="title">
+              <span class="sr-only">Silence before the next song</span>
+              <span aria-hidden="true" data-test-now-playing-silence>{{nextSongIn this.deck}}</span>
+            </p>
+            <p class="byline">Time to get on or off the floor.</p>
+          {{else if this.track}}
             <p class="title" data-test-now-playing-title>{{this.track.title}}</p>
             <p class="byline">{{this.byline}}</p>
           {{else}}
@@ -53,7 +61,11 @@ export class NowPlaying extends Component<{ Element: HTMLElement }> {
           {{/if}}
         </div>
 
-        <WaveformBar class="progress" @deck={{this.deck}} @label="Song position" />
+        {{#if this.deck.gapLeft}}
+          <SilenceProgress class="progress silence" @deck={{this.deck}} />
+        {{else}}
+          <WaveformBar class="progress" @deck={{this.deck}} @label="Song position" />
+        {{/if}}
       </div>
     </section>
 
@@ -129,6 +141,11 @@ export class NowPlaying extends Component<{ Element: HTMLElement }> {
 
       .progress {
         grid-area: progress;
+      }
+
+      .silence {
+        align-self: center;
+        block-size: max(0.75rem, 8cqb);
       }
 
       /**

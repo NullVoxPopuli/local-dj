@@ -29,6 +29,10 @@ interface DeckChange {
   position?: number;
   outputId?: string;
   volume?: number;
+  /**
+   * Seconds of silence between two songs, on Live only.
+   */
+  gap?: number;
 }
 
 /**
