@@ -238,6 +238,7 @@ export class LiveList extends Component<{ Element: HTMLElement }> {
         container-type: inline-size;
         display: flex;
         flex-direction: column;
+        block-size: 100%;
         min-block-size: 0;
       }
 
