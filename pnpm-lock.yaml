@@ -7,14 +7,6 @@ settings:
 overrides:
   ember-primitives: ^0.69.1
 
-patchedDependencies:
-  '@universal-ember/table@4.1.1':
-    hash: 4c3444778e867aeb251b45abd1bb20a4ccf179e4132c44cb84d8fd07dafdd8c2
-    path: patches/@universal-ember__table@4.1.1.patch
-  nvp.ui@0.27.2:
-    hash: 0e825a2459244b5a215950f1a4db4d5d934bc20ed6f9c29d2f2677a6d05334ab
-    path: patches/nvp.ui@0.27.2.patch
-
 importers:
 
   .:
@@ -68,8 +60,8 @@ importers:
         specifier: ^13.6.1
         version: 13.6.1
       nvp.ui:
-        specifier: ^0.27.2
-        version: 0.27.2(patch_hash=0e825a2459244b5a215950f1a4db4d5d934bc20ed6f9c29d2f2677a6d05334ab)(@babel/core@8.1.9)(@svg-jar/plugin@1.3.0(@glint/template@1.11.2)(ember-source@7.5.0(@glimmer/component@2.2.1))(rolldown@1.5.1)(vite@8.4.4(@types/node@26.6.12)(terser@5.51.4)(yaml@2.9.1)))(ember-source@7.5.0(@glimmer/component@2.2.1))
+        specifier: ^0.28.0
+        version: 0.28.0(@babel/core@8.1.9)(@svg-jar/plugin@1.3.0(@glint/template@1.11.2)(ember-source@7.5.0(@glimmer/component@2.2.1))(rolldown@1.5.1)(vite@8.4.4(@types/node@26.6.12)(terser@5.51.4)(yaml@2.9.1)))(ember-source@7.5.0(@glimmer/component@2.2.1))
       reactiveweb:
         specifier: ^1.9.4
         version: 1.9.4(@babel/core@8.1.9)(@ember/test-waiters@4.1.2)(@glimmer/component@2.2.1)(@glint/template@1.11.2)
@@ -1661,8 +1653,8 @@ packages:
     resolution: {integrity: sha512-mbCddXd+jm7hfx7w2YU64/Av4/NqqeG3GoRZgxPcgoTxYjhrcfJRw9ULch71SS4G+Q3bOXFhRvPqjguN0Hyp5w==}
     hasBin: true
 
-  '@universal-ember/table@4.1.1':
-    resolution: {integrity: sha512-Q+GkhCiWHXzm/Rfyi4+NzNO6wk8L8qvk3F+GbTBTHNSpDs7syxjhBVbbtcW6T7jPyg/B4bakQMcuGPk7rxNT2g==}
+  '@universal-ember/table@4.1.2':
+    resolution: {integrity: sha512-6ook3LIZYF9ik5Nz4Kmi4eSrKStsBhn1LFGy4UhcdoVZS3sCIMzWUZPLVgnE1zDvyYOlZ1hv080gFP6Us5qK9Q==}
     peerDependencies:
       '@ember/test-helpers': '>= 2.6.0'
       '@ember/test-waiters': ^2.4.5 || >= 3.0.0
@@ -4313,8 +4305,8 @@ packages:
     resolution: {integrity: sha512-4jbtZXNAsfZbAHiiqjLPBiCl16dES1zI4Hpzzxw61Tk+loF+sBDBKx1ICKKKwIqQ7M0mFn1TmkN7euSncWgHiQ==}
     engines: {node: '>=0.10.0'}
 
-  nvp.ui@0.27.2:
-    resolution: {integrity: sha512-XGGEjl/xxqP38NiDPcSM20O9A3t51vB0yxr5KzXBb5/8fHuAPzGM/D9ohbHFBsxZZq0bU0jPmFrR+eQNREZDvg==}
+  nvp.ui@0.28.0:
+    resolution: {integrity: sha512-LvKeEdU+A3Q7DzAB9hd27cZaWMZ1IcfrW7ZOy/0KCxKkJw21/DDVk7g+9C381BOymPM0KYSUzDUs0iQcdXdMcg==}
     peerDependencies:
       '@svg-jar/plugin': ^1.2.0
 
@@ -8028,7 +8020,7 @@ snapshots:
     dependencies:
       '@typescript/old': typescript@6.0.3
 
-  '@universal-ember/table@4.1.1(patch_hash=4c3444778e867aeb251b45abd1bb20a4ccf179e4132c44cb84d8fd07dafdd8c2)(@babel/core@8.1.9)(@ember/test-helpers@5.8.1(@babel/core@8.1.9))(@ember/test-waiters@4.1.2)(@glimmer/component@2.2.1)(@glint/template@1.11.2)(ember-source@7.5.0(@glimmer/component@2.2.1))':
+  '@universal-ember/table@4.1.2(@babel/core@8.1.9)(@ember/test-helpers@5.8.1(@babel/core@8.1.9))(@ember/test-waiters@4.1.2)(@glimmer/component@2.2.1)(@glint/template@1.11.2)(ember-source@7.5.0(@glimmer/component@2.2.1))':
     dependencies:
       '@babel/runtime': 7.29.20
       '@ember/string': 4.0.1
@@ -11073,7 +11065,7 @@ snapshots:
   number-is-nan@1.0.1:
     optional: true
 
-  nvp.ui@0.27.2(patch_hash=0e825a2459244b5a215950f1a4db4d5d934bc20ed6f9c29d2f2677a6d05334ab)(@babel/core@8.1.9)(@svg-jar/plugin@1.3.0(@glint/template@1.11.2)(ember-source@7.5.0(@glimmer/component@2.2.1))(rolldown@1.5.1)(vite@8.4.4(@types/node@26.6.12)(terser@5.51.4)(yaml@2.9.1)))(ember-source@7.5.0(@glimmer/component@2.2.1)):
+  nvp.ui@0.28.0(@babel/core@8.1.9)(@svg-jar/plugin@1.3.0(@glint/template@1.11.2)(ember-source@7.5.0(@glimmer/component@2.2.1))(rolldown@1.5.1)(vite@8.4.4(@types/node@26.6.12)(terser@5.51.4)(yaml@2.9.1)))(ember-source@7.5.0(@glimmer/component@2.2.1)):
     dependencies:
       '@ember/test-helpers': 5.8.1(@babel/core@8.1.9)
       '@ember/test-waiters': 4.1.2
@@ -11082,7 +11074,7 @@ snapshots:
       '@glint/template': 1.11.2
       '@material-symbols/svg-600': 0.50.0
       '@svg-jar/plugin': 1.3.0(@glint/template@1.11.2)(ember-source@7.5.0(@glimmer/component@2.2.1))(rolldown@1.5.1)(vite@8.4.4(@types/node@26.6.12)(terser@5.51.4)(yaml@2.9.1))
-      '@universal-ember/table': 4.1.1(patch_hash=4c3444778e867aeb251b45abd1bb20a4ccf179e4132c44cb84d8fd07dafdd8c2)(@babel/core@8.1.9)(@ember/test-helpers@5.8.1(@babel/core@8.1.9))(@ember/test-waiters@4.1.2)(@glimmer/component@2.2.1)(@glint/template@1.11.2)(ember-source@7.5.0(@glimmer/component@2.2.1))
+      '@universal-ember/table': 4.1.2(@babel/core@8.1.9)(@ember/test-helpers@5.8.1(@babel/core@8.1.9))(@ember/test-waiters@4.1.2)(@glimmer/component@2.2.1)(@glint/template@1.11.2)(ember-source@7.5.0(@glimmer/component@2.2.1))
       decorator-transforms: 2.4.0(@babel/core@8.1.9)
       ember-mobile-menu: 6.1.0(@babel/core@8.1.9)(@ember/test-helpers@5.8.1(@babel/core@8.1.9))(@glint/template@1.11.2)(ember-resources@7.1.0(@glimmer/component@2.2.1)(@glint/template@1.11.2))(ember-source@7.5.0(@glimmer/component@2.2.1))
       ember-modifier: 4.3.0(@babel/core@8.1.9)

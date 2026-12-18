@@ -1,8 +1,3 @@
 overrides:
   # ember-mobile-menu (from nvp.ui) asks for ^0.53.0. One copy keeps the bundle small.
   ember-primitives: ^0.69.1
-patchedDependencies:
-  # Remove when universal-ember/table PR 220 ships (no ResizeObserver loop error).
-  "@universal-ember/table@4.1.1": patches/@universal-ember__table@4.1.1.patch
-  # Remove when nvp.ui PR 270 ships (the `width` column option).
-  nvp.ui@0.27.2: patches/nvp.ui@0.27.2.patch
