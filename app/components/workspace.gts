@@ -8,28 +8,25 @@ import { Library } from "./library.gts";
 import { LiveList } from "./live-list.gts";
 import { NowPlaying } from "./now-playing.gts";
 import { PlaylistPreview } from "./playlist-preview.gts";
-import { Volumes } from "./volumes.gts";
+import { Tools } from "./tools.gts";
 
 import type { Playlist } from "#app/data/schemas.ts";
 import type PlaylistsService from "#app/services/playlists.ts";
-import type TilesService from "#app/services/tiles.ts";
 
 /**
  * The saved layout knows each tile by its index in the list, so these keep their order.
- * The Volumes tile, when it is open, and the playlist tiles come after them.
+ * The playlist tiles come after them.
  */
-const PANES = ["preview", "live", "now-playing"];
-
-const VOLUMES = ["volumes"];
+const PANES = ["preview", "live", "now-playing", "tools"];
 
 /**
- * Now Playing across the top, Preview and Live side by side below it.
+ * Now Playing and Tools across the top, Preview and Live side by side below them.
  * The numbers are indexes in the list of tiles.
  */
 const defaultLayout = {
   orientation: "vertical",
   sizes: [18, 82],
-  first: 2,
+  first: { orientation: "horizontal", sizes: [75, 25], first: 2, second: 3 },
   second: { orientation: "horizontal", sizes: [55, 45], first: 0, second: 1 },
 } as const;
 
@@ -37,14 +34,10 @@ const PLAYLIST = "playlist:";
 
 export class Workspace extends Component<{ Element: HTMLDivElement }> {
   @service declare playlists: PlaylistsService;
-  @service declare tiles: TilesService;
 
   @cached
   get panes() {
-    return PANES.concat(
-      this.tiles.volumesOpen ? VOLUMES : [],
-      this.playlists.open.map((playlist) => `${PLAYLIST}${playlist.id}`),
-    );
+    return PANES.concat(this.playlists.open.map((playlist) => `${PLAYLIST}${playlist.id}`));
   }
 
   playlistFor = (pane: string): Playlist | undefined =>
@@ -72,14 +65,9 @@ export class Workspace extends Component<{ Element: HTMLDivElement }> {
         <Tile @title="Now Playing" @decorations={{false}} {{windowShortcuts tile}}>
           <NowPlaying />
         </Tile>
-      {{else if (eq pane "volumes")}}
-        <Tile
-          @title="Volumes"
-          @closeLabel="Close the Volumes tile"
-          @onClose={{fn this.tiles.setVolumesOpen false}}
-          {{windowShortcuts tile}}
-        >
-          <Volumes />
+      {{else if (eq pane "tools")}}
+        <Tile @title="Tools" @decorations={{false}} {{windowShortcuts tile}}>
+          <Tools />
         </Tile>
       {{else}}
         {{#let (this.playlistFor pane) as |playlist|}}
