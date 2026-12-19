@@ -59,9 +59,9 @@ When a Live song ends, the server plays the next one, also with no browser open.
 - Move and resize the tiles. Each browser keeps its layout.
 - Show a tile in full screen.
 - Open a display window for a second screen. It shows Now Playing and the songs that played.
+- Use the light theme or the dark theme.
 
 ![The display window in the dark theme](docs/display.png)
-- Use the light theme or the dark theme.
 
 ## Use it
 
