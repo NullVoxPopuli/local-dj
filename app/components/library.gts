@@ -377,33 +377,35 @@ export class Library extends Component<{ Element: HTMLElement }> {
             {{messageOf this.disk.state.error}}
           </StatusBar>
         {{/if}}
-        {{#if this.playlists.all.length}}
-          <div class="source">
-            <label for="preview-source">Source</label>
-            <select id="preview-source" {{on "change" this.pickSource}} data-test-source>
-              <option value="" selected={{if this.source false true}}>Library</option>
-              {{#each this.playlists.all as |playlist|}}
-                <option value={{playlist.id}} selected={{eq this.source playlist}}>
-                  {{playlist.name}}
-                </option>
-              {{/each}}
-            </select>
-            {{#if this.source}}
-              {{! One button for both, so the focus stays on it. A new tile does not take the focus. }}
-              <Button
-                @onClick={{fn this.playlists.setOpen this.source (not this.source.open)}}
-                data-test-toggle-window
-              >{{if this.source.open "Close its window" "Open in a window"}}</Button>
-              <InlineConfirmButton
-                @onConfirm={{this.forgetSource}}
-                @confirmLabel="Forget"
-                @pendingLabel="Forgetting…"
-                data-test-forget-playlist
-              >Forget playlist</InlineConfirmButton>
-            {{/if}}
-          </div>
-        {{/if}}
-        <OutputPicker @deck={{this.decks.preview}} @label="Preview output" />
+        <div class="settings">
+          {{#if this.playlists.all.length}}
+            <div class="source">
+              <label for="preview-source">Source</label>
+              <select id="preview-source" {{on "change" this.pickSource}} data-test-source>
+                <option value="" selected={{if this.source false true}}>Library</option>
+                {{#each this.playlists.all as |playlist|}}
+                  <option value={{playlist.id}} selected={{eq this.source playlist}}>
+                    {{playlist.name}}
+                  </option>
+                {{/each}}
+              </select>
+              {{#if this.source}}
+                {{! One button for both, so the focus stays on it. A new tile does not take the focus. }}
+                <Button
+                  @onClick={{fn this.playlists.setOpen this.source (not this.source.open)}}
+                  data-test-toggle-window
+                >{{if this.source.open "Close its window" "Open in a window"}}</Button>
+                <InlineConfirmButton
+                  @onConfirm={{this.forgetSource}}
+                  @confirmLabel="Forget"
+                  @pendingLabel="Forgetting…"
+                  data-test-forget-playlist
+                >Forget playlist</InlineConfirmButton>
+              {{/if}}
+            </div>
+          {{/if}}
+          <OutputPicker @deck={{this.decks.preview}} @label="Preview output" />
+        </div>
         <PreviewPlayer />
         {{! The search is where the DJ starts, so it has the focus when the page loads. }}
         {{! template-lint-disable no-autofocus-attribute }}
@@ -539,6 +541,23 @@ export class Library extends Component<{ Element: HTMLElement }> {
 
       .upload[data-state="suggested"] {
         border-color: var(--color-primary);
+      }
+
+      .settings {
+        display: grid;
+        gap: var(--gap-3);
+      }
+
+      /**
+       * A wide window has room for the source and the output side by side.
+       * The source is wider, for the buttons of a playlist.
+       */
+      @container (width >= 48rem) {
+        .settings {
+          grid-auto-columns: minmax(0, 3fr) minmax(0, 2fr);
+          grid-auto-flow: column;
+          align-items: center;
+        }
       }
 
       .source {
