@@ -171,8 +171,10 @@ export class LiveList extends Component<{ Element: HTMLElement }> {
             </InlineConfirmButton>
           </div>
         </div>
-        <OutputPicker @deck={{this.decks.live}} @label="Live output" />
-        <SilenceControl />
+        <div class="settings">
+          <OutputPicker @deck={{this.decks.live}} @label="Live output" />
+          <SilenceControl />
+        </div>
       </header>
 
       {{#if this.error}}
@@ -280,6 +282,22 @@ export class LiveList extends Component<{ Element: HTMLElement }> {
         align-items: center;
         justify-content: space-between;
         gap: var(--gap-2);
+      }
+
+      .settings {
+        display: grid;
+        gap: var(--gap-3);
+      }
+
+      /**
+       * A wide window has room for the output and the silence side by side.
+       */
+      @container (width >= 48rem) {
+        .settings {
+          grid-auto-columns: minmax(0, 1fr);
+          grid-auto-flow: column;
+          align-items: center;
+        }
       }
 
       .transport {
