@@ -10,6 +10,8 @@ The server plays the music, not the browser.
 The browser is a remote control, so a phone or a second computer can run the set too.
 When a Live song ends, the server plays the next one, also with no browser open.
 
+![local-dj with Now Playing at the top, Preview on the left, and Live on the right](docs/main.png)
+
 ## Features
 
 ### Library
@@ -27,6 +29,8 @@ When a Live song ends, the server plays the next one, also with no browser open.
 - Show the file of a song on disk.
 - Add a song to Live with one click.
 
+![Search for a song, add it to Live, then move it up the list](docs/add-to-live.gif)
+
 ### Live
 
 - Play, pause, and skip to the next song.
@@ -41,6 +45,8 @@ When a Live song ends, the server plays the next one, also with no browser open.
 - A color waveform that is also the seek bar.
 - The header shows the time left in the Live song.
 
+![Click the waveform to seek, then go to the next song](docs/now-playing.gif)
+
 ### Playlists
 
 - Load an M3U playlist into its own window.
@@ -53,6 +59,8 @@ When a Live song ends, the server plays the next one, also with no browser open.
 - Move and resize the tiles. Each browser keeps its layout.
 - Show a tile in full screen.
 - Open a display window for a second screen. It shows Now Playing and the songs that played.
+
+![The display window in the dark theme](docs/display.png)
 - Use the light theme or the dark theme.
 
 ## Use it
