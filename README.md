@@ -68,21 +68,79 @@ When a song ends, the next song starts, also when no page is open.
 
 ## Install
 
-local-dj needs these programs:
+You do these steps one time.
 
-- [Node.js](https://nodejs.org) 24 or newer
-- [pnpm](https://pnpm.io)
-- [mpv](https://mpv.io), which plays the music. On Linux, run `sudo apt install mpv`. On a Mac, run `brew install mpv`.
+### 1. Open a terminal
 
-Then, in the local-dj folder, run:
+A terminal is a window where you type commands.
+
+- Mac: open the **Terminal** app.
+- Windows: open the **Terminal** app.
+- Linux: open the **Terminal** app.
+
+### 2. Install Node.js
+
+Download Node.js 24 or newer from [nodejs.org](https://nodejs.org), then install it.
+
+### 3. Install pnpm
+
+Type this in the terminal, then push Enter:
+
+```sh
+npm install --global pnpm
+```
+
+### 4. Install mpv
+
+mpv plays the music.
+
+- Mac: install [Homebrew](https://brew.sh), then type `brew install mpv`.
+- Windows: install mpv from [mpv.io](https://mpv.io/installation/).
+- Linux: type `sudo apt install mpv`.
+
+To check it, type `mpv --version`. If you see an error, the terminal cannot find mpv. Install it again.
+
+### 5. Download local-dj
+
+1. Go to [github.com/NullVoxPopuli/local-dj](https://github.com/NullVoxPopuli/local-dj).
+2. Click **Code**, then **Download ZIP**.
+3. Unzip the file.
+
+### 6. Go to the local-dj folder in the terminal
+
+Type `cd` and a space. Drag the local-dj folder into the terminal window. Push Enter.
+
+### 7. Set up local-dj
+
+Type these commands, one at a time:
 
 ```sh
 pnpm install
 pnpm build
-pnpm serve
 ```
 
-Open http://localhost:4300, then add a music folder with **Library folders**.
+## Start local-dj
+
+1. Open a terminal, and go to the local-dj folder (step 6 above).
+2. Type `pnpm serve`.
+3. Open http://localhost:4300 in your web browser.
+4. The first time, click **Library folders** and add your music folder.
+
+Keep the terminal open. If you close it, the music stops.
+
+To stop local-dj, click the terminal and push Ctrl+C.
+
+## Use a phone as the remote control
+
+The phone and the computer must be on the same Wi-Fi.
+
+1. Find the IP address of the computer that runs local-dj. It looks like `192.168.1.20`.
+   - Mac: open **System Settings**, then **Wi-Fi**, then **Details**.
+   - Windows: type `ipconfig` in a terminal. Find **IPv4 Address**.
+   - Linux: type `hostname -I` in a terminal. Use the first address.
+2. On the phone, open `http://` and that address, then `:4300`. For example: `http://192.168.1.20:4300`.
+
+If the page does not open, the computer firewall can block it. Allow Node.js through the firewall.
 
 ## Contributing
 
