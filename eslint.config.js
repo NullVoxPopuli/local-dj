@@ -13,6 +13,9 @@ export default [
   ...configs.ember(import.meta.dirname),
   // your modifications here
   {
+    ignores: ["dist-desktop/", "release/", "vendor/"],
+  },
+  {
     /**
      * node:test returns promises from describe, test and the hooks, and the runner awaits them.
      */

@@ -7,6 +7,8 @@
   "license": "AGPL-3.0-only",
   "author": "",
   "type": "module",
+  "main": "dist-desktop/main.js",
+  "desktopName": "local-dj.desktop",
   "imports": {
     "#app/*": "./app/*",
     "#config": "./app/config.ts",
@@ -32,11 +34,15 @@
     "build:test": "EMBER_ENV=test NODE_ENV=development vite build --mode development",
     "test:ci": "testem ci --port 0",
     "test": "pnpm test:server && pnpm build:test && pnpm test:ci",
-    "lint:types": "tsc --noEmit --runExternalCode && tsc -p server",
+    "lint:types": "tsc --noEmit --runExternalCode && tsc -p server && tsc -p desktop",
     "start:server": "node --watch-path=server server/main.ts",
     "start:app": "vite",
     "serve": "node server/main.ts",
-    "test:server": "LOCAL_DJ_FOLDER_DIALOG=off LOCAL_DJ_FILE_MANAGER=off node --test server/test/"
+    "test:server": "LOCAL_DJ_FOLDER_DIALOG=off LOCAL_DJ_FILE_MANAGER=off node --test server/test/",
+    "build:desktop": "pnpm build && vite build --config desktop/vite.config.mjs",
+    "desktop": "pnpm build:desktop && electron .",
+    "package:desktop": "pnpm build:desktop && pnpm fetch:mpv && electron-builder",
+    "fetch:mpv": "node desktop/fetch-mpv.ts"
   },
   "dependencies": {
     "@embroider/macros": "^1.21.4",
@@ -80,6 +86,8 @@
     "babel-plugin-debug-macros": "^2.0.1",
     "babel-plugin-ember-template-compilation": "^4.0.2",
     "concurrently": "^9.2.5",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
     "ember-content-mapper": "^0.3.2",
     "ember-qunit": "^9.3.0",
     "ember-scoped-css": "^3.5.4",

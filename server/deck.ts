@@ -5,6 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
+import { mpv } from "./mpv.ts";
+
 export type DeckId = "preview" | "live";
 
 export interface DeckState {
@@ -173,7 +175,7 @@ export class Deck extends EventEmitter<{ change: [DeckState]; ended: [] }> {
     const outputId = options.outputId ?? "auto";
     const volume = clampVolume(options.volume ?? 100);
     const child = spawn(
-      "mpv",
+      mpv(),
       [
         "--idle=yes",
         "--no-video",
@@ -188,7 +190,11 @@ export class Deck extends EventEmitter<{ change: [DeckState]; ended: [] }> {
 
     const failed = new Promise<never>((_, reject) => {
       child.once("error", (error) =>
-        reject(new Error(`Could not start mpv. Install mpv to play audio. (${error.message})`)),
+        reject(
+          new Error(
+            `Could not start mpv. Install mpv from https://mpv.io/installation/ to play audio. (${error.message})`,
+          ),
+        ),
       );
     });
     const deck = new Deck(id, child, await Promise.race([connect(path), failed]), {

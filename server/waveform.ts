@@ -5,6 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 
+import { mpv } from "./mpv.ts";
+
 import type { Track } from "./library.ts";
 
 const run = promisify(execFile);
@@ -39,7 +41,7 @@ async function decode(path: string) {
   const out = join(tmpdir(), `local-dj-${randomBytes(6).toString("hex")}.raw`);
 
   try {
-    await run("mpv", [
+    await run(mpv(), [
       "--no-config",
       "--no-video",
       "--no-terminal",

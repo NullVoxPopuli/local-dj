@@ -1,6 +1,6 @@
 {
   "extends": "@ember/app-tsconfig",
-  "exclude": ["dist", "node_modules", "server"],
+  "exclude": ["dist", "dist-desktop", "release", "node_modules", "server", "desktop"],
   "compilerOptions": {
     "allowJs": true,
     "lib": ["esnext", "dom", "dom.iterable"],
