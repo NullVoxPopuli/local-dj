@@ -18,6 +18,7 @@ import {
 } from "#app/builders/live-entries.ts";
 import { messageOf } from "#app/utils/request-error.ts";
 import { formatTime } from "#app/utils/time.ts";
+import { SilenceControl } from "#components/silence.gts";
 import DownIcon from "~icons/material-symbols/arrow-downward";
 import UpIcon from "~icons/material-symbols/arrow-upward";
 import CloseIcon from "~icons/material-symbols/close";
@@ -28,7 +29,6 @@ import NowIcon from "~icons/material-symbols/play-arrow";
 import NextIcon from "~icons/material-symbols/skip-next";
 
 import { OutputPicker } from "./output-picker.gts";
-import { SilenceControl } from "./silence.gts";
 
 import type { LiveEntry } from "#app/data/schemas.ts";
 import type DecksService from "#app/services/decks.ts";

@@ -2,10 +2,10 @@ import { GitHubButton } from "nvp.ui/github-button";
 import { Header } from "nvp.ui/header";
 import { ThemeToggle } from "nvp.ui/theme-toggle";
 
-import { FullscreenButton } from "#app/components/fullscreen-button.gts";
-import { RemainingTime } from "#app/components/header-controls.gts";
-import { LibraryFolders } from "#app/components/library-folders.gts";
-import { Workspace } from "#app/components/workspace.gts";
+import { FullscreenButton } from "./fullscreen-button.gts";
+import { RemainingTime } from "./header-controls.gts";
+import { LibraryFolders } from "./library-folders.gts";
+import { Workspace } from "./workspace.gts";
 
 <template>
   <div class="app">
