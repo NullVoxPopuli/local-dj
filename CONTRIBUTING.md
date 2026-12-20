@@ -4,6 +4,7 @@
 
 - `server/` is the API server. It keeps the library, the Live list, and the playlists, and it plays the music.
 - `app/` is the web page, an Ember app. It is a remote control for the server.
+- `desktop/` is the desktop app. Electron starts the server in its main process and shows the web page in a window.
 
 Preview and Live each run their own [mpv](https://mpv.io) process, so each can play to its own audio device at the same time.
 When a Live song ends, the server starts the next one, also when no page is open.
@@ -14,6 +15,7 @@ local-dj keeps its data in `~/.local/share/local-dj/state.json`.
 
 - Set `LOCAL_DJ_DATA` to use another folder.
 - Set `PORT` to use another port. The default port is 4300.
+- Set `LOCAL_DJ_MPV` to use another mpv program.
 
 ## Development
 
@@ -24,6 +26,30 @@ pnpm start
 
 This runs the API server (`server/`, port 4300, with the two mpv decks) and the Vite dev server.
 Vite sends `/api` requests to the API server.
+
+## Desktop app
+
+```sh
+pnpm desktop
+```
+
+This builds the web page and `desktop/main.ts`, then opens the Electron window.
+It uses the mpv on your PATH, like `pnpm serve`.
+
+To make the downloads for your computer:
+
+```sh
+pnpm package:desktop
+```
+
+The files go in `release/`.
+
+- `pnpm fetch:mpv` downloads a pinned mpv build for your computer into `vendor/mpv`, and checks its SHA-256.
+- electron-builder copies `vendor/mpv` into the app. The packaged app uses that mpv.
+- `.github/workflows/desktop.yml` makes the downloads for Linux, Windows, and Mac.
+- To publish a release, push a tag like `v1.0.0`. The workflow makes a draft release with the downloads.
+
+To use a newer mpv, change the URLs and the SHA-256 values in `desktop/fetch-mpv.ts`.
 
 ## Check your work
 

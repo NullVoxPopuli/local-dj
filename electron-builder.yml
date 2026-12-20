@@ -1,0 +1,31 @@
+appId: io.github.nullvoxpopuli.local-dj
+productName: local-dj
+directories:
+  output: release
+# desktop/vite.config.mjs bundles the main process and its dependencies into dist-desktop,
+# so the app needs no node_modules and no native modules.
+files:
+  - dist-desktop/**
+  - package.json
+  - "!node_modules/**"
+npmRebuild: false
+extraResources:
+  # The server reads the web page with node:fs, so the page stays outside of the asar archive.
+  - from: dist
+    to: dist
+  # desktop/fetch-mpv.ts downloads mpv for this platform into vendor/mpv.
+  - from: vendor/mpv
+    to: mpv
+linux:
+  target:
+    - AppImage
+    - deb
+  category: Audio
+  syncDesktopName: true
+  maintainer: local-dj <https://github.com/NullVoxPopuli/local-dj>
+mac:
+  target: dmg
+  category: public.app-category.music
+win:
+  target: nsis
+publish: null

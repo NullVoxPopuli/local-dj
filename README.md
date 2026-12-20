@@ -68,9 +68,32 @@ When a song ends, the next song starts, also when no page is open.
 
 ## Install
 
-You do these steps one time.
+### Download the app
 
-### 1. Open a terminal
+The app has everything that it needs, mpv included.
+
+1. Go to the [releases page](https://github.com/NullVoxPopuli/local-dj/releases/latest).
+2. Download the file for your computer. The Mac app needs macOS 15 or newer.
+   - Mac with an Apple chip (M1 or newer): the `.dmg` file with `arm64` in its name.
+   - Mac with an Intel chip: the other `.dmg` file.
+   - Windows: the `.exe` file.
+   - Linux: the `.AppImage` file, or the `.deb` file for Ubuntu and Debian.
+3. Open the file, and install local-dj like other apps.
+4. Open local-dj. The first time, click **Library folders** and add your music folder.
+
+The app is not signed, so your computer asks before it opens the app the first time:
+
+- Mac: open **System Settings**, then **Privacy & Security**. Find local-dj, and click **Open Anyway**.
+- Windows: click **More info**, then **Run anyway**.
+- Linux AppImage: right-click the file, open **Properties**, and allow it to run as a program.
+
+Keep the app open. If you close it, the music stops.
+
+### Install with a terminal
+
+Use this way to change the code, or if there is no download for your computer. You do these steps one time.
+
+#### 1. Open a terminal
 
 A terminal is a window where you type commands.
 
@@ -78,11 +101,11 @@ A terminal is a window where you type commands.
 - Windows: open the **Terminal** app.
 - Linux: open the **Terminal** app.
 
-### 2. Install Node.js
+#### 2. Install Node.js
 
 Download Node.js 24 or newer from [nodejs.org](https://nodejs.org), then install it.
 
-### 3. Install pnpm
+#### 3. Install pnpm
 
 Type this in the terminal, then push Enter:
 
@@ -90,7 +113,7 @@ Type this in the terminal, then push Enter:
 npm install --global pnpm
 ```
 
-### 4. Install mpv
+#### 4. Install mpv
 
 mpv plays the music.
 
@@ -100,17 +123,17 @@ mpv plays the music.
 
 To check it, type `mpv --version`. If you see an error, the terminal cannot find mpv. Install it again.
 
-### 5. Download local-dj
+#### 5. Download local-dj
 
 1. Go to [github.com/NullVoxPopuli/local-dj](https://github.com/NullVoxPopuli/local-dj).
 2. Click **Code**, then **Download ZIP**.
 3. Unzip the file.
 
-### 6. Go to the local-dj folder in the terminal
+#### 6. Go to the local-dj folder in the terminal
 
 Type `cd` and a space. Drag the local-dj folder into the terminal window. Push Enter.
 
-### 7. Set up local-dj
+#### 7. Set up local-dj
 
 Type these commands, one at a time:
 
@@ -119,7 +142,7 @@ pnpm install
 pnpm build
 ```
 
-## Start local-dj
+#### 8. Start local-dj
 
 1. Open a terminal, and go to the local-dj folder (step 6 above).
 2. Type `pnpm serve`.
@@ -140,7 +163,7 @@ The phone and the computer must be on the same Wi-Fi.
    - Linux: type `hostname -I` in a terminal. Use the first address.
 2. On the phone, open `http://` and that address, then `:4300`. For example: `http://192.168.1.20:4300`.
 
-If the page does not open, the computer firewall can block it. Allow Node.js through the firewall.
+If the page does not open, the computer firewall can block it. Allow local-dj (the app) or Node.js (the terminal way) through the firewall.
 
 ## Contributing
 

@@ -1,5 +1,8 @@
 # compiled output
 /dist/
+/dist-desktop/
+/release/
+/vendor/
 /tmp/
 
 # dependencies
