@@ -4,9 +4,10 @@ import { service } from "@ember/service";
 
 import { Tile, TileTree, windowShortcuts } from "nvp.ui/tile-tree";
 
+import { NowPlaying } from "#components/now-playing.gts";
+
 import { Library } from "./library.gts";
 import { LiveList } from "./live-list.gts";
-import { NowPlaying } from "./now-playing.gts";
 import { PlaylistPreview } from "./playlist-preview.gts";
 import { Tools } from "./tools.gts";
 

@@ -1,7 +1,8 @@
 import { Tile, TileTree, windowShortcuts } from "nvp.ui/tile-tree";
 
-import { History } from "#app/components/history.gts";
-import { NowPlaying } from "#app/components/now-playing.gts";
+import { NowPlaying } from "#components/now-playing.gts";
+
+import { History } from "./history.gts";
 
 /**
  * The saved layout knows each tile by its index in the list, so these keep their order.

@@ -45,6 +45,9 @@ Code from older Ember versions does not work here.
 
 - `app/app` registers the modules in `app/router`, the route folders in `app/routes/`, and `app/services/`.
   Everything else (components, helpers, modifiers, utils) is imported where it is used.
+- Put a new component, helper, or modifier in the folder of the route that uses it, for example `app/routes/index/library.gts`.
+  Move it to `app/components/` only when a second route imports it.
+  If only one route uses a file in `app/components/`, move it into that route folder.
 - Services from libraries are not registered automatically.
   Re-export each one in `app/services/`, for example `app/services/page-title.js`:
 
@@ -107,7 +110,8 @@ From `imports` in `package.json`:
 - A route is a folder: `app/routes/<name>/`. A nested route is a nested folder: `app/routes/<parent>/<child>/`.
 - In that folder, `+route` is the Route class, `+template` is the template, and `+controller` is the Controller.
   Make each one only when the route needs it.
-- Files without a `+` in a route folder belong to that route alone. Shared components go in `app/components/`.
+- Files without a `+` in a route folder belong to that route alone. Import them with `./`.
+  Only components that two or more routes use go in `app/components/`.
 - `app/custom-layout` maps the folders to the names that the resolver looks up. There is no `app/templates/` or `app/controllers/`.
 - Add each new route to `Router.map` in `app/router`.
 
