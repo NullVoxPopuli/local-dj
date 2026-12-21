@@ -165,6 +165,15 @@ The phone and the computer must be on the same Wi-Fi.
 
 If the page does not open, the computer firewall can block it. Allow local-dj (the app) or Node.js (the terminal way) through the firewall.
 
+## Use local-dj offline
+
+local-dj is made for a computer that is not on the internet or on a shared network.
+It has no password. Anyone who can reach the computer on port 4300 can control the music, add folders, and see the paths of your songs.
+
+- Do not connect the computer to a public or shared Wi-Fi, such as the Wi-Fi of a venue.
+- For a phone remote, make a network only for you: the hotspot of the phone or of the computer, or your own travel router.
+- Close other browser tabs while local-dj runs. local-dj refuses requests from other web pages, but a page that tricks your browser into using another name for your computer can still read the library.
+
 ## Contributing
 
 To change local-dj, read [CONTRIBUTING.md](CONTRIBUTING.md).

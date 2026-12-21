@@ -79,6 +79,18 @@ export function playNextLive(deck: Deck) {
     method: "POST",
     op: "updateRecord",
     records: [cacheKeyFor(deck)],
-    cacheOptions: { types: ["live-entry"] },
+  });
+}
+
+/**
+ * Starts a new mpv for the deck after its mpv stopped,
+ * with the song it had, at the same position.
+ */
+export function restartDeck(deck: Deck) {
+  return withReactiveResponse<Deck>({
+    url: `/api/decks/${deck.id}/restart`,
+    method: "POST",
+    op: "updateRecord",
+    records: [cacheKeyFor(deck)],
   });
 }

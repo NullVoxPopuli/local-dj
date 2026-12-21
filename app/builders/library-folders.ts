@@ -6,9 +6,9 @@ import type { RequestInfo } from "@warp-drive/core/types/request";
 import type { LibraryFolder } from "#app/data/schemas.ts";
 
 /**
- * A change to the folders changes which tracks exist, and can drop Live entries of removed tracks.
+ * A change to the folders changes which tracks exist.
  */
-const types = ["library-folder", "track", "live-entry"];
+const types = ["library-folder", "track"];
 
 export function queryLibraryFolders() {
   return withReactiveResponse<LibraryFolder[]>({

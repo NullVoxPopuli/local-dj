@@ -73,6 +73,7 @@ async function deck(id: "preview" | "live") {
     position: Number(found?.attributes.position),
     gap: found?.attributes.gap,
     gapLeft: Number(found?.attributes.gapLeft),
+    crashed: found?.attributes.crashed,
   };
 }
 
@@ -152,6 +153,17 @@ describe("folder dialog", () => {
 
     assert.equal(status, 501);
     assert.match(json.errors[0]?.detail ?? "", /dialog is off/);
+  });
+});
+
+describe("requests from other sites", () => {
+  test("are refused, so a web page cannot control the set", async () => {
+    const response = await app.request("/api/decks/live/next", {
+      method: "POST",
+      headers: { "Sec-Fetch-Site": "cross-site" },
+    });
+
+    assert.equal(response.status, 403);
   });
 });
 
@@ -365,11 +377,30 @@ describe("tracks", () => {
     );
   });
 
+  test("the songs are saved apart from the settings and the Live list", async () => {
+    const state = JSON.parse(await readFile(join(root, "data", "state.json"), "utf8")) as object;
+    const tracks = JSON.parse(
+      await readFile(join(root, "data", "tracks.json"), "utf8"),
+    ) as object[];
+
+    assert.equal("tracks" in state, false);
+    assert.equal(tracks.length, 4);
+  });
+
   test("songs from an older scan are read again for the new tag fields", async () => {
     const oldData = join(root, "old-data");
-    const saved = JSON.parse(await readFile(join(root, "data", "state.json"), "utf8")) as {
-      tracks: Record<string, unknown>[];
-    };
+    /**
+     * Older versions kept the songs in state.json.
+     */
+    const saved = Object.assign(
+      JSON.parse(await readFile(join(root, "data", "state.json"), "utf8")) as object,
+      {
+        tracks: JSON.parse(await readFile(join(root, "data", "tracks.json"), "utf8")) as Record<
+          string,
+          unknown
+        >[],
+      },
+    );
 
     for (const track of saved.tracks) {
       delete track.tagVersion;
@@ -385,6 +416,11 @@ describe("tracks", () => {
     const [folder] = library.outdatedFolders;
 
     assert.equal(library.outdatedFolders.length, 1);
+    assert.equal(
+      "tracks" in (JSON.parse(await readFile(join(oldData, "state.json"), "utf8")) as object),
+      false,
+      "the songs move to tracks.json",
+    );
 
     await library.scan(folder?.id ?? "");
 
@@ -801,6 +837,79 @@ describe("decks", () => {
     assert.ok((await liveOrder()).every((entry) => entry.endsWith(":played")));
   });
 
+  test("a song that mpv cannot play is marked as failed with the reason, and the set goes on after the gap", async () => {
+    const folder = join(root, "broken-music");
+
+    await mkdir(folder, { recursive: true });
+    await writeFile(join(folder, "broken.wav"), "this is not audio");
+
+    const added = await call("POST", "/library-folders", {
+      type: "library-folder",
+      attributes: { path: folder },
+    });
+
+    await setGap(1);
+    await call("DELETE", "/live-entries");
+    await queue("broken");
+    await queue("bravo");
+
+    const broken = (await call<Resource[]>("GET", "/live-entries")).json.data.find(
+      (entry) => entry.attributes.status === "queued",
+    );
+
+    await call("PATCH", `/live-entries/${broken?.id}`, {
+      type: "live-entry",
+      attributes: { status: "playing" },
+    });
+    await waitFor(async () => (await deck("live")).gapLeft > 0, "the silence");
+
+    const failed = (await call<Resource[]>("GET", "/live-entries")).json.data.find(
+      (entry) => entry.id === broken?.id,
+    );
+
+    assert.equal(failed?.attributes.status, "failed");
+    assert.equal(failed?.attributes.error, "Could not play: unrecognized file format.");
+
+    await waitFor(async () => (await deck("live")).title === "Bravo", "Bravo to play");
+
+    await setGap(0);
+    await call("DELETE", `/library-folders/${added.json.data.id}`);
+  });
+
+  test("after a restart, a song that cannot play is marked as failed, and the next song waits", async () => {
+    const data = join(root, "restart-data");
+    const folder = join(root, "restart-music");
+
+    await mkdir(folder, { recursive: true });
+    await writeFile(join(folder, "broken.wav"), "this is not audio");
+    await writeWav(join(folder, "next.wav"), { title: "Next" }, 5);
+
+    const library = await Library.open(data);
+
+    await library.addFolder(folder);
+
+    const [broken, next] = library.queryTracks({ sort: "title" }).tracks;
+    const playing = await library.addEntry(broken?.id ?? "");
+    const queued = await library.addEntry(next?.id ?? "");
+
+    await library.play(playing.id);
+
+    const restarted = await Decks.start(library, { mpvArgs: ["--ao=null"] });
+
+    try {
+      await waitFor(
+        () => Promise.resolve(library.entry(playing.id).status === "failed"),
+        "the failure",
+      );
+      await sleep(300);
+
+      assert.equal(library.entry(queued.id).status, "queued");
+      assert.equal(restarted.live.state.trackId, null, "Live plays nothing by itself");
+    } finally {
+      restarted.close();
+    }
+  });
+
   test("outputs are the audio devices that mpv sees", async () => {
     const { json } = await call<Resource[]>("GET", "/outputs");
 
@@ -821,6 +930,67 @@ describe("decks", () => {
     await reader?.cancel();
     assert.match(text, /"id":"preview"/);
     assert.match(text, /"id":"live"/);
+  });
+
+  test("when mpv stops, the deck says so, and a restart plays its song again where it was", async () => {
+    await call("PATCH", "/decks/preview", {
+      type: "deck",
+      id: "preview",
+      attributes: { paused: false },
+      relationships: { track: { data: { type: "track", id: await trackId("Charlie") } } },
+    });
+    await waitFor(async () => (await deck("preview")).position > 0.1, "Preview to play");
+    await call("PATCH", "/decks/preview", {
+      type: "deck",
+      id: "preview",
+      attributes: { position: 12 },
+    });
+
+    process.kill(decks.preview.pid ?? 0, "SIGKILL");
+    await waitFor(async () => (await deck("preview")).crashed === true, "the crash");
+
+    const paused = await call("PATCH", "/decks/preview", {
+      type: "deck",
+      id: "preview",
+      attributes: { paused: true },
+    });
+
+    assert.equal(paused.status, 503, "a change fails at once while mpv is gone");
+
+    const { status } = await call("POST", "/decks/preview/restart");
+    const preview = await deck("preview");
+
+    assert.equal(status, 200);
+    assert.equal(preview.crashed, false);
+    assert.equal(preview.title, "Charlie");
+    assert.equal(preview.paused, false);
+    assert.ok(preview.position >= 12, `at ${preview.position}, not at the start`);
+
+    await call("PATCH", "/decks/preview", {
+      type: "deck",
+      id: "preview",
+      relationships: { track: { data: null } },
+    });
+  });
+
+  test("the event stream tells each page when another page changes the Live list", async () => {
+    const response = await app.request("/api/events");
+    const reader = (response.body as ReadableStream<Uint8Array> | null)?.getReader();
+    const { json } = await call("POST", "/live-entries", {
+      type: "live-entry",
+      relationships: { track: { data: { type: "track", id: await trackId("Bravo") } } },
+    });
+    let text = "";
+
+    while (reader && !text.includes("event: live-entries")) {
+      const { value } = await reader.read();
+
+      text += new TextDecoder().decode(value);
+    }
+
+    await reader?.cancel();
+    await call("DELETE", `/live-entries/${json.data.id}`);
+    assert.match(text, /event: live-entries/);
   });
 });
 

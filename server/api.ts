@@ -5,6 +5,7 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 
+import { type DeckState, MpvStopped } from "./deck.ts";
 import { NoFileManager, showInFileManager } from "./file-manager.ts";
 import { chooseFolder, choosePlaylistFile, NoFolderDialog } from "./folder-dialog.ts";
 import {
@@ -17,7 +18,6 @@ import {
 } from "./library.ts";
 import { waveformOf } from "./waveform.ts";
 
-import type { DeckState } from "./deck.ts";
 import type { Decks } from "./decks.ts";
 import type { ResolvedPlaylist } from "./playlists.ts";
 
@@ -72,6 +72,7 @@ function entryResource(library: Library, entry: LiveEntry) {
     attributes: {
       position: library.live.indexOf(entry),
       status: entry.status,
+      error: entry.error ?? null,
     },
     relationships: {
       track: { data: { type: "track", id: entry.trackId } },
@@ -94,6 +95,7 @@ function deckDocument(library: Library, state: DeckState) {
         volume: state.volume,
         gap: state.gap,
         gapLeft: state.gapLeft,
+        crashed: state.crashed,
       },
       relationships: {
         track: { data: track ? { type: "track", id: track.id } : null },
@@ -193,13 +195,46 @@ export function createApp(
         ? error.status
         : error instanceof NoFolderDialog || error instanceof NoFileManager
           ? 501
-          : 500;
+          : error instanceof MpvStopped
+            ? 503
+            : 500;
 
     if (status === 500) console.error(error);
 
     return c.json({ errors: [{ status: String(status), detail: error.message }] }, status, {
       "Content-Type": JSON_API,
     });
+  });
+
+  /**
+   * The server listens on the network for phones, with no sign-in, so any web page that
+   * the DJ opens could send it requests. Browsers mark those as cross-site, and they are refused.
+   * Requests without the header, from tools such as curl, are allowed.
+   */
+  api.use(async (c, next) => {
+    const site = c.req.header("Sec-Fetch-Site");
+
+    if (site && site !== "same-origin" && site !== "none") {
+      return c.json(
+        { errors: [{ status: "403", detail: "Only the local-dj page can use this server." }] },
+        403,
+        { "Content-Type": JSON_API },
+      );
+    }
+
+    await next();
+  });
+
+  /**
+   * A page waits for the Live list from the event stream to reach this version,
+   * so it shows the result of a request when the request is done.
+   */
+  api.use(async (c, next) => {
+    await next();
+
+    if (c.req.path !== "/api/events") {
+      c.res.headers.set("X-Live-Version", String(library.liveVersion));
+    }
   });
 
   api.get("/library-folders", (c) =>
@@ -408,11 +443,7 @@ export function createApp(
   api.post("/playlists/:id/live", async (c) => {
     const playlist = await library.playlist(c.req.param("id"));
 
-    for (const id of playlist.trackIds) {
-      await library.addEntry(id);
-    }
-
-    decks.emit("live");
+    await library.addEntries(playlist.trackIds);
 
     return c.json(playlistDocument(library, playlist), 200, { "Content-Type": JSON_API });
   });
@@ -423,6 +454,7 @@ export function createApp(
     return {
       data: library.live.map((entry) => entryResource(library, entry)),
       included: Array.from(trackIds, (id) => trackResource(library.track(id))),
+      meta: { version: library.liveVersion },
     };
   }
 
@@ -473,7 +505,6 @@ export function createApp(
    */
   api.delete("/live-entries", async (c) => {
     await library.clearEntries();
-    decks.emit("live");
 
     return c.json(liveDocument(), 200, { "Content-Type": JSON_API });
   });
@@ -567,6 +598,17 @@ export function createApp(
     return c.json(deckDocument(library, deck.state), 200, { "Content-Type": JSON_API });
   });
 
+  /**
+   * Starts a new mpv for a deck after its mpv stopped by itself.
+   */
+  api.post("/decks/:id/restart", async (c) => {
+    const deck = decks.deck(c.req.param("id"));
+
+    await deck.restart();
+
+    return c.json(deckDocument(library, deck.state), 200, { "Content-Type": JSON_API });
+  });
+
   api.post("/decks/live/next", async (c) => {
     await decks.next();
 
@@ -574,18 +616,22 @@ export function createApp(
   });
 
   /**
-   * Deck changes, and Live list changes that the server makes itself, such as the next song.
+   * Deck changes, and the Live list after each change, so all open pages show the same set.
+   * The pages read the Live list only from here: the events come in the order of the changes,
+   * and responses to requests do not.
    */
   api.get("/events", (c) =>
     streamSSE(c, async (stream) => {
       const sendDeck = (state: DeckState) =>
         void stream.writeSSE({ event: "deck", data: JSON.stringify(deckDocument(library, state)) });
-      const sendLive = () => void stream.writeSSE({ event: "live-entries", data: "{}" });
+      const sendLive = () =>
+        void stream.writeSSE({ event: "live-entries", data: JSON.stringify(liveDocument()) });
 
       decks.on("deck", sendDeck);
       decks.on("live", sendLive);
 
       for (const deck of decks.all) sendDeck(deck.state);
+      sendLive();
 
       await new Promise<void>((resolve) => stream.onAbort(resolve));
       decks.off("deck", sendDeck);

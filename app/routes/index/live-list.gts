@@ -2,7 +2,6 @@ import Component from "@glimmer/component";
 import { tracked } from "@glimmer/tracking";
 import { service } from "@ember/service";
 
-import { Request } from "@warp-drive/ember";
 import { Badge } from "nvp.ui/badge";
 import { Button } from "nvp.ui/button";
 import { InlineConfirmButton } from "nvp.ui/inline-confirm-button";
@@ -13,7 +12,6 @@ import {
   clearLiveEntries,
   moveLiveEntry,
   playLiveEntry,
-  queryLiveEntries,
   removeLiveEntry,
 } from "#app/builders/live-entries.ts";
 import { messageOf } from "#app/utils/request-error.ts";
@@ -181,14 +179,12 @@ export class LiveList extends Component<{ Element: HTMLElement }> {
         <StatusBar @variant="error" @onDismiss={{this.dismiss}}>{{this.error}}</StatusBar>
       {{/if}}
 
-      <Request @query={{(queryLiveEntries)}} @autorefresh={{true}} @autorefreshBehavior="refresh">
-        <:loading>Loading Live…</:loading>
-
-        <:content as |result|>
-          {{#if result.data.length}}
+      {{#let this.decks.liveEntries as |entries|}}
+        {{#if entries}}
+          {{#if entries.length}}
             <ol class="entries">
-              {{#each result.data as |entry|}}
-                {{#let (repeatOf result.data entry) as |firstNumber|}}
+              {{#each entries as |entry|}}
+                {{#let (repeatOf entries entry) as |firstNumber|}}
                   <li
                     class="entry"
                     data-status={{entry.status}}
@@ -205,6 +201,9 @@ export class LiveList extends Component<{ Element: HTMLElement }> {
                         {{/if}}
                         {{byline entry}}
                       </span>
+                      {{#if entry.error}}
+                        <span class="failure" data-test-live-error>{{entry.error}}</span>
+                      {{/if}}
                     </span>
 
                     <span class="actions">
@@ -212,6 +211,8 @@ export class LiveList extends Component<{ Element: HTMLElement }> {
                         <Badge @variant="primary">Playing</Badge>
                       {{else if (eq entry.status "played")}}
                         <Badge>Played</Badge>
+                      {{else if (eq entry.status "failed")}}
+                        <Badge @variant="danger">Failed</Badge>
                       {{else}}
                         <Button
                           @variant="bare"
@@ -223,7 +224,7 @@ export class LiveList extends Component<{ Element: HTMLElement }> {
                           @variant="bare"
                           @tooltip="Move up"
                           @disabled={{if
-                            (isFirstQueued result.data entry)
+                            (isFirstQueued entries entry)
                             "Songs that played stay above"
                           }}
                           @onClick={{fn this.moveUp entry}}
@@ -232,7 +233,7 @@ export class LiveList extends Component<{ Element: HTMLElement }> {
                         <Button
                           @variant="bare"
                           @tooltip="Move down"
-                          @disabled={{if (isLast result.data entry) "This is the last song"}}
+                          @disabled={{if (isLast entries entry) "This is the last song"}}
                           @onClick={{fn this.moveDown entry}}
                           aria-label="Move {{entry.track.title}} down"
                         ><DownIcon aria-hidden="true" /></Button>
@@ -253,12 +254,10 @@ export class LiveList extends Component<{ Element: HTMLElement }> {
               <strong>Add to Live</strong>
               button.</p>
           {{/if}}
-        </:content>
-
-        <:error as |error|>
-          <p role="alert">Could not load Live: {{error.message}}</p>
-        </:error>
-      </Request>
+        {{else}}
+          <p>Loading Live…</p>
+        {{/if}}
+      {{/let}}
     </section>
 
     <style scoped>
@@ -364,6 +363,12 @@ export class LiveList extends Component<{ Element: HTMLElement }> {
 
       .entry[data-status="played"] {
         opacity: 0.6;
+      }
+
+      .failure {
+        display: block;
+        color: var(--color-danger-text);
+        font-size: 0.875rem;
       }
 
       .entry[data-status="playing"] {

@@ -1,3 +1,5 @@
+import { getOwner } from "@ember/owner";
+
 import { useRecommendedStore } from "@warp-drive/core";
 import { DefaultCachePolicy } from "@warp-drive/core/store";
 import { JSONAPICache } from "@warp-drive/json-api";
@@ -25,7 +27,7 @@ const MUTATIONS = new Set(["createRecord", "updateRecord", "deleteRecord"]);
 
 /**
  * The default policy refreshes lists only after a create.
- * Here a move, a status change or a removal changes the order of the Live list too,
+ * Here a scan or a removal of a folder changes the list of tracks too,
  * so every successful change refreshes the lists of the types it names.
  */
 class MutationCachePolicy extends DefaultCachePolicy {
@@ -60,9 +62,25 @@ const JSONAPIHeaders: Handler = {
 };
 
 /**
- * Exported for changes that the server reports on its own, such as the next song in Live.
+ * The page shows the Live list from the event stream of the server.
+ * Each response has the version of the Live list after the request, and the request
+ * resolves when the event stream has brought that version, so the page shows the change.
  */
-export const policy = new MutationCachePolicy({
+const LiveVersion: Handler = {
+  async request<T>(context: RequestContext, next: NextFn<T>) {
+    const result = await next(context.request);
+    const version = result.response?.headers.get("X-Live-Version");
+    const owner = context.request.store ? getOwner(context.request.store) : undefined;
+
+    if (version && owner) {
+      await owner.lookup("service:decks").liveVersionShown(Number(version));
+    }
+
+    return result.content;
+  },
+};
+
+const policy = new MutationCachePolicy({
   apiCacheSoftExpires: 30_000,
   apiCacheHardExpires: 15 * 60_000,
 });
@@ -70,7 +88,7 @@ export const policy = new MutationCachePolicy({
 const Store = useRecommendedStore({
   cache: JSONAPICache,
   policy,
-  handlers: [JSONAPIHeaders],
+  handlers: [LiveVersion, JSONAPIHeaders],
   schemas: [
     TrackSchema,
     LiveEntrySchema,

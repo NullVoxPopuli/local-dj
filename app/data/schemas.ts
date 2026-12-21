@@ -43,6 +43,7 @@ export const LiveEntrySchema = withDefaults({
   fields: [
     { kind: "field", name: "position" },
     { kind: "field", name: "status" },
+    { kind: "field", name: "error" },
     {
       kind: "belongsTo",
       name: "track",
@@ -56,13 +57,18 @@ export const LiveEntrySchema = withDefaults({
  * - queued: waits to play, and can move or be removed
  * - playing: the song in Now Playing
  * - played: done, and stays in place as the history of the set
+ * - failed: mpv could not play the file, and it stays in place as a played song does
  */
-export type LiveEntryStatus = "queued" | "playing" | "played";
+export type LiveEntryStatus = "queued" | "playing" | "played" | "failed";
 
 export interface LiveEntry {
   id: string;
   position: number;
   status: LiveEntryStatus;
+  /**
+   * Why a failed song did not play. `null` for other songs.
+   */
+  error: string | null;
   track: Track;
   [Type]: "live-entry";
 }
@@ -104,6 +110,7 @@ export const DeckSchema = withDefaults({
     { kind: "field", name: "volume" },
     { kind: "field", name: "gap" },
     { kind: "field", name: "gapLeft" },
+    { kind: "field", name: "crashed" },
     {
       kind: "belongsTo",
       name: "track",
@@ -137,6 +144,10 @@ export interface Deck {
    * Seconds until the silence ends and the next song starts. 0 when there is no silence.
    */
   gapLeft: number;
+  /**
+   * mpv stopped by itself. The deck plays nothing until it restarts.
+   */
+  crashed: boolean;
   track: Track | null;
   [Type]: "deck";
 }

@@ -5,6 +5,7 @@ import { ThemeToggle } from "nvp.ui/theme-toggle";
 import { FullscreenButton } from "./fullscreen-button.gts";
 import { RemainingTime } from "./header-controls.gts";
 import { LibraryFolders } from "./library-folders.gts";
+import { PlayerStopped } from "./player-stopped.gts";
 import { Workspace } from "./workspace.gts";
 
 <template>
@@ -23,6 +24,7 @@ import { Workspace } from "./workspace.gts";
     </Header>
 
     <Workspace id="workspace" class="windows" />
+    <PlayerStopped />
   </div>
 
   <style scoped>

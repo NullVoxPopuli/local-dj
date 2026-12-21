@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -37,12 +37,35 @@ await library.addFolder(music);
  */
 const decks = await Decks.start(library, { mpvArgs: ["--ao=null"] });
 
-const server = serve(
-  { fetch: createApp(library, decks).fetch, port: Number(process.env.PORT ?? 7360) },
-  () => {
-    console.info("local-dj acceptance server is ready");
-  },
-);
+const app = createApp(library, decks);
+
+/**
+ * Only for the tests: stops the mpv of a deck as a crash would.
+ */
+app.post("/api/test/crash/:id", (c) => {
+  process.kill(decks.deck(c.req.param("id")).pid ?? 0, "SIGKILL");
+
+  return c.body(null, 204);
+});
+
+/**
+ * Only for the tests: adds a folder with a file that mpv cannot play.
+ * Removing the folder takes the song out of the library and of Live again.
+ */
+app.post("/api/test/broken-folder", async (c) => {
+  const folder = join(root, "broken");
+
+  await mkdir(folder, { recursive: true });
+  await writeFile(join(folder, "broken.wav"), "this is not audio");
+
+  const added = await library.addFolder(folder);
+
+  return c.json({ id: added.id });
+});
+
+const server = serve({ fetch: app.fetch, port: Number(process.env.PORT ?? 7360) }, () => {
+  console.info("local-dj acceptance server is ready");
+});
 
 async function stop() {
   server.close();
