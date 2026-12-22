@@ -1,10 +1,18 @@
 import { createHash } from "node:crypto";
+import { EventEmitter } from "node:events";
 import { mkdir, readdir, readFile, rename, stat, writeFile } from "node:fs/promises";
-import { basename, dirname, extname, join, matchesGlob, relative, resolve, sep } from "node:path";
+import { basename, extname, join, matchesGlob, relative, resolve, sep } from "node:path";
 
 import { parseFile } from "music-metadata";
 
-import { matchEntries, parseM3U, type ResolvedPlaylist, type StoredPlaylist } from "./playlists.ts";
+import {
+  indexTracks,
+  matchEntries,
+  parseM3U,
+  type ResolvedPlaylist,
+  type StoredPlaylist,
+  type TrackIndex,
+} from "./playlists.ts";
 
 export interface Folder {
   id: string;
@@ -85,12 +93,19 @@ export interface Track {
   tagVersion?: number;
 }
 
-export type EntryStatus = "queued" | "playing" | "played";
+/**
+ * `failed`: mpv could not play the file. It stays in place, as a played song does.
+ */
+export type EntryStatus = "queued" | "playing" | "played" | "failed";
 
 export interface LiveEntry {
   id: string;
   trackId: string;
   status: EntryStatus;
+  /**
+   * Why a failed song did not play, from mpv.
+   */
+  error?: string;
 }
 
 export interface TrackQuery {
@@ -125,7 +140,10 @@ function within(value: number | null, min: number | undefined, max: number | und
 
 interface SavedState {
   folders: Folder[];
-  tracks: Track[];
+  /**
+   * Only in files from before the tracks moved to their own file.
+   */
+  tracks?: Track[];
   live: LiveEntry[];
   nextEntryId: number;
   /**
@@ -173,6 +191,19 @@ export class LibraryError extends Error {
   constructor(status: 404 | 409 | 422, message: string) {
     super(message);
     this.status = status;
+  }
+}
+
+/**
+ * `undefined` when the file does not exist yet.
+ */
+async function readJSON<T>(file: string) {
+  try {
+    return JSON.parse(await readFile(file, "utf8")) as T;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+
+    throw error;
   }
 }
 
@@ -318,10 +349,14 @@ const KEPT_ORDERS = 8;
 
 /**
  * The library folders, the tracks found in them, and the Live list.
- * Everything is kept in memory and saved to one JSON file in the data folder.
+ * Everything is kept in memory. The tracks are saved to `tracks.json` after a scan,
+ * and everything else to `state.json` after each change, so a volume change
+ * does not write the whole library again.
+ *
+ * `live` is emitted after each change to the Live list, so every open page can show it.
  */
-export class Library {
-  #file: string;
+export class Library extends EventEmitter<{ live: [] }> {
+  #directory: string;
   #state: SavedState;
   #tracks = new Map<string, Track>();
   /**
@@ -329,13 +364,16 @@ export class Library {
    * Sorting 100,000 songs takes up to 250 ms, and filtering a sorted list keeps its order.
    */
   #orders = new Map<string, Track[]>();
+  #index: TrackIndex | undefined;
+  #liveVersion = 0;
   #saving: Promise<void> = Promise.resolve();
 
-  private constructor(file: string, state: SavedState) {
-    this.#file = file;
+  private constructor(directory: string, state: SavedState, tracks: Track[]) {
+    super();
+    this.#directory = directory;
     this.#state = state;
 
-    for (const track of state.tracks) {
+    for (const track of tracks) {
       this.#tracks.set(track.id, track);
     }
   }
@@ -343,41 +381,83 @@ export class Library {
   static async open(dataDirectory: string) {
     await mkdir(dataDirectory, { recursive: true });
 
-    const file = join(dataDirectory, "state.json");
-    let state: SavedState = { folders: [], tracks: [], live: [], nextEntryId: 1 };
+    const state = (await readJSON<SavedState>(join(dataDirectory, "state.json"))) ?? {
+      folders: [],
+      live: [],
+      nextEntryId: 1,
+    };
+    const oldTracks = state.tracks;
 
-    try {
-      state = JSON.parse(await readFile(file, "utf8")) as SavedState;
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    delete state.tracks;
+
+    const library = new Library(
+      dataDirectory,
+      state,
+      oldTracks ?? (await readJSON<Track[]>(join(dataDirectory, "tracks.json"))) ?? [],
+    );
+
+    /**
+     * The tracks are written first, so a crash between the two writes loses nothing.
+     */
+    if (oldTracks) {
+      await library.#saveTracks();
+      await library.#save();
     }
 
-    return new Library(file, state);
+    return library;
   }
 
   /**
    * Writes go one after another, and each write replaces the file in one step,
    * so a crash never leaves half a file.
    */
-  #save() {
-    this.#state.tracks = Array.from(this.#tracks.values());
-
-    const json = JSON.stringify(this.#state);
-    const temporary = `${this.#file}.tmp`;
+  #write(name: string, json: string) {
+    const file = join(this.#directory, name);
+    const temporary = `${file}.tmp`;
 
     this.#saving = this.#saving.then(async () => {
       await writeFile(temporary, json);
-      await rename(temporary, this.#file);
+      await rename(temporary, file);
     });
 
     return this.#saving;
+  }
+
+  #save() {
+    return this.#write("state.json", JSON.stringify(this.#state));
+  }
+
+  #saveTracks() {
+    return this.#write("tracks.json", JSON.stringify(Array.from(this.#tracks.values())));
+  }
+
+  /**
+   * The sorted lists and the playlist index are made again from the new tracks when they are needed.
+   */
+  #tracksChanged() {
+    this.#orders.clear();
+    this.#index = undefined;
+  }
+
+  /**
+   * Drops the Live entries whose song left the library.
+   */
+  #dropMissingEntries() {
+    const before = this.#state.live.length;
+
+    this.#state.live = this.#state.live.filter((entry) => this.#tracks.has(entry.trackId));
+
+    if (this.#state.live.length !== before) {
+      this.#liveVersion++;
+      this.emit("live");
+    }
   }
 
   /**
    * Where cached waveforms go, next to the state file.
    */
   get waveformDirectory() {
-    return join(dirname(this.#file), "waveforms");
+    return join(this.#directory, "waveforms");
   }
 
   get folders() {
@@ -452,9 +532,9 @@ export class Library {
       if (track.folderId === id) this.#tracks.delete(track.id);
     }
 
-    this.#orders.clear();
-
-    this.#state.live = this.#state.live.filter((entry) => this.#tracks.has(entry.trackId));
+    this.#tracksChanged();
+    this.#dropMissingEntries();
+    await this.#saveTracks();
     await this.#save();
   }
 
@@ -479,17 +559,17 @@ export class Library {
       }
 
       this.#tracks.set(trackId, await readTrack(folder.id, path, size, mtimeMs));
-      this.#orders.clear();
+      this.#tracksChanged();
     }
 
     for (const track of this.#tracks.values()) {
       if (track.folderId === folder.id && !found.has(track.id)) this.#tracks.delete(track.id);
     }
 
-    this.#orders.clear();
-
-    this.#state.live = this.#state.live.filter((entry) => this.#tracks.has(entry.trackId));
+    this.#tracksChanged();
+    this.#dropMissingEntries();
     folder.scannedAt = new Date().toISOString();
+    await this.#saveTracks();
     await this.#save();
 
     return folder;
@@ -652,7 +732,7 @@ export class Library {
   #resolve(playlist: StoredPlaylist, content: string): ResolvedPlaylist {
     return Object.assign(
       { playlist },
-      matchEntries(parseM3U(content), Array.from(this.#tracks.values())),
+      matchEntries(parseM3U(content), (this.#index ??= indexTracks(this.#tracks.values()))),
     );
   }
 
@@ -762,6 +842,13 @@ export class Library {
     return this.#state.live;
   }
 
+  /**
+   * Counts the changes to the Live list since the server started.
+   */
+  get liveVersion() {
+    return this.#liveVersion;
+  }
+
   entry(id: string) {
     const entry = this.#state.live.find((candidate) => candidate.id === id);
 
@@ -789,22 +876,41 @@ export class Library {
     }
   }
 
-  async addEntry(trackId: string, position?: number) {
+  #newEntry(trackId: string): LiveEntry {
     this.track(trackId);
 
-    const entry: LiveEntry = { id: String(this.#state.nextEntryId++), trackId, status: "queued" };
+    return { id: String(this.#state.nextEntryId++), trackId, status: "queued" };
+  }
+
+  async addEntry(trackId: string, position?: number) {
     const list = this.#state.live;
 
-    if (position === undefined) {
-      list.push(entry);
-    } else {
-      this.#checkQueuedPosition(position, list.length + 1);
-      list.splice(position, 0, entry);
-    }
+    if (position !== undefined) this.#checkQueuedPosition(position, list.length + 1);
 
-    await this.#save();
+    const entry = this.#newEntry(trackId);
+
+    list.splice(position ?? list.length, 0, entry);
+    await this.#changedLive();
 
     return entry;
+  }
+
+  /**
+   * Adds the songs to the end of the list, with one save and one `live` event.
+   */
+  async addEntries(trackIds: string[]) {
+    const entries = trackIds.map((trackId) => this.#newEntry(trackId));
+
+    this.#state.live = this.#state.live.concat(entries);
+
+    await this.#changedLive();
+  }
+
+  #changedLive() {
+    this.#liveVersion++;
+    this.emit("live");
+
+    return this.#save();
   }
 
   async moveEntry(id: string, position: number) {
@@ -818,7 +924,7 @@ export class Library {
     this.#checkQueuedPosition(position, list.length);
     list.splice(list.indexOf(entry), 1);
     list.splice(position, 0, entry);
-    await this.#save();
+    await this.#changedLive();
 
     return entry;
   }
@@ -831,7 +937,7 @@ export class Library {
     }
 
     this.#state.live = this.#state.live.filter((candidate) => candidate !== entry);
-    await this.#save();
+    await this.#changedLive();
   }
 
   /**
@@ -839,7 +945,7 @@ export class Library {
    */
   async clearEntries() {
     this.#state.live = this.#state.live.filter((entry) => entry.status === "playing");
-    await this.#save();
+    await this.#changedLive();
   }
 
   /**
@@ -850,7 +956,7 @@ export class Library {
 
     if (entry.status === "playing") return entry;
 
-    if (entry.status === "played") {
+    if (entry.status === "played" || entry.status === "failed") {
       throw new LibraryError(
         422,
         "This song already played. Add it to the list again to play it again.",
@@ -866,7 +972,7 @@ export class Library {
     list.splice(list.indexOf(entry), 1);
     list.splice(this.#firstQueuedPosition, 0, entry);
     entry.status = "playing";
-    await this.#save();
+    await this.#changedLive();
 
     return entry;
   }
@@ -874,14 +980,28 @@ export class Library {
   async finish(id: string) {
     const entry = this.entry(id);
 
-    if (entry.status === "played") return entry;
+    if (entry.status === "played" || entry.status === "failed") return entry;
 
     if (entry.status !== "playing") {
       throw new LibraryError(422, "Only the song that is playing can finish.");
     }
 
     entry.status = "played";
-    await this.#save();
+    await this.#changedLive();
+
+    return entry;
+  }
+
+  async fail(id: string, error: string) {
+    const entry = this.entry(id);
+
+    if (entry.status !== "playing") {
+      throw new LibraryError(422, "Only the song that is playing can fail.");
+    }
+
+    entry.status = "failed";
+    entry.error = error;
+    await this.#changedLive();
 
     return entry;
   }

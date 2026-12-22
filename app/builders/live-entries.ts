@@ -1,48 +1,39 @@
-import { cacheKeyFor } from "@warp-drive/core";
-import { withReactiveResponse } from "@warp-drive/core/request";
+import { SkipCache } from "@warp-drive/core/types/request";
 
 import type { RequestInfo } from "@warp-drive/core/types/request";
 import type { LiveEntry, LiveEntryStatus, Track } from "#app/data/schemas.ts";
 
 /**
- * Every change to one entry can move the others, so each change names the type
- * and the store refreshes the whole list.
+ * The page reads the Live list only from the event stream of the server (see the `decks` service),
+ * so a response that comes after a newer event does not show an older list.
+ * These responses skip the cache.
  */
-const types = ["live-entry"];
+const cacheOptions = { [SkipCache]: true as const };
 
-export function queryLiveEntries() {
-  return withReactiveResponse<LiveEntry[]>({
-    url: "/api/live-entries",
-    method: "GET",
-    op: "query",
-    cacheOptions: { types },
-  });
-}
-
-export function addToLive(track: Track) {
-  return withReactiveResponse<LiveEntry>({
+export function addToLive(track: Track): RequestInfo {
+  return {
     url: "/api/live-entries",
     method: "POST",
-    op: "createRecord",
-    cacheOptions: { types },
+    cacheOptions,
     body: JSON.stringify({
       data: {
         type: "live-entry",
         relationships: { track: { data: { type: "track", id: track.id } } },
       },
     }),
-  });
+  };
 }
 
-function patchEntry(entry: LiveEntry, attributes: { position?: number; status?: LiveEntryStatus }) {
-  return withReactiveResponse<LiveEntry>({
+function patchEntry(
+  entry: LiveEntry,
+  attributes: { position?: number; status?: LiveEntryStatus },
+): RequestInfo {
+  return {
     url: `/api/live-entries/${entry.id}`,
     method: "PATCH",
-    op: "updateRecord",
-    records: [cacheKeyFor(entry)],
-    cacheOptions: { types },
+    cacheOptions,
     body: JSON.stringify({ data: { type: "live-entry", id: entry.id, attributes } }),
-  });
+  };
 }
 
 export function moveLiveEntry(entry: LiveEntry, position: number) {
@@ -57,28 +48,13 @@ export function playLiveEntry(entry: LiveEntry) {
   return patchEntry(entry, { status: "playing" });
 }
 
-export function finishLiveEntry(entry: LiveEntry) {
-  return patchEntry(entry, { status: "played" });
-}
-
 export function removeLiveEntry(entry: LiveEntry): RequestInfo {
-  return {
-    url: `/api/live-entries/${entry.id}`,
-    method: "DELETE",
-    op: "deleteRecord",
-    records: [cacheKeyFor(entry)],
-    cacheOptions: { types },
-  };
+  return { url: `/api/live-entries/${entry.id}`, method: "DELETE", cacheOptions };
 }
 
 /**
  * Removes every song from Live except the one that is playing.
  */
-export function clearLiveEntries() {
-  return withReactiveResponse<LiveEntry[]>({
-    url: "/api/live-entries",
-    method: "DELETE",
-    op: "deleteRecord",
-    cacheOptions: { types },
-  });
+export function clearLiveEntries(): RequestInfo {
+  return { url: "/api/live-entries", method: "DELETE", cacheOptions };
 }

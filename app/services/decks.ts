@@ -1,13 +1,28 @@
+import { tracked } from "@glimmer/tracking";
 import Service, { service } from "@ember/service";
 
-import { playNextLive, queryDecks, unloadDeck, updateDeck } from "#app/builders/decks.ts";
-
-import { policy } from "./store.ts";
+import {
+  playNextLive,
+  queryDecks,
+  restartDeck,
+  unloadDeck,
+  updateDeck,
+} from "#app/builders/decks.ts";
 
 import type Store from "./store.ts";
 import type Owner from "@ember/owner";
-import type { SingleResourceDocument } from "@warp-drive/core/types/spec/json-api-raw";
-import type { Deck, Track } from "#app/data/schemas.ts";
+import type {
+  CollectionResourceDocument,
+  SingleResourceDocument,
+} from "@warp-drive/core/types/spec/json-api-raw";
+import type { Type } from "@warp-drive/core/types/symbols";
+import type { Deck, LiveEntry, Track } from "#app/data/schemas.ts";
+
+/**
+ * Longer than the server needs to send an event, so a request never waits long
+ * when the event stream is down.
+ */
+const LIVE_WAIT = 2000;
 
 /**
  * The two mpv players on the server. The browser is a remote control:
@@ -18,6 +33,14 @@ export default class DecksService extends Service {
 
   #events: EventSource;
 
+  /**
+   * The Live list, from the event stream only. `undefined` until the first event.
+   */
+  @tracked liveEntries: LiveEntry[] | undefined;
+
+  #liveVersion = -1;
+  #liveWaiters = new Set<{ version: number; done: () => void }>();
+
   constructor(owner: Owner) {
     super(owner);
 
@@ -25,8 +48,39 @@ export default class DecksService extends Service {
     this.#events.addEventListener("deck", (event) => {
       this.store.push(JSON.parse((event as MessageEvent<string>).data) as SingleResourceDocument);
     });
-    this.#events.addEventListener("live-entries", () => {
-      policy.invalidateRequestsForType("live-entry", this.store);
+    this.#events.addEventListener("live-entries", (event) => {
+      const document = JSON.parse(
+        (event as MessageEvent<string>).data,
+      ) as CollectionResourceDocument<LiveEntry[typeof Type]> & { meta: { version: number } };
+
+      this.liveEntries = this.store.push<LiveEntry>(document);
+      this.#liveVersion = document.meta.version;
+
+      for (const waiter of this.#liveWaiters) {
+        if (waiter.version <= this.#liveVersion) waiter.done();
+      }
+    });
+  }
+
+  /**
+   * Resolves when the Live list from the event stream includes the change of version `version`,
+   * or after `LIVE_WAIT`.
+   */
+  liveVersionShown(version: number) {
+    if (version <= this.#liveVersion) return Promise.resolve();
+
+    return new Promise<void>((resolve) => {
+      const waiter = {
+        version,
+        done: () => {
+          clearTimeout(timer);
+          this.#liveWaiters.delete(waiter);
+          resolve();
+        },
+      };
+      const timer = setTimeout(waiter.done, LIVE_WAIT);
+
+      this.#liveWaiters.add(waiter);
     });
   }
 
@@ -87,6 +141,16 @@ export default class DecksService extends Service {
   setGap = (gap: number) => this.store.request(updateDeck(this.live, { gap }));
 
   next = () => this.store.request(playNextLive(this.live));
+
+  get crashed() {
+    return [this.preview, this.live].filter((deck) => deck.crashed);
+  }
+
+  /**
+   * Restarts every deck whose mpv stopped.
+   */
+  restartCrashed = () =>
+    Promise.all(this.crashed.map((deck) => this.store.request(restartDeck(deck))));
 
   willDestroy() {
     this.#events.close();

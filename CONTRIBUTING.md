@@ -11,7 +11,7 @@ When a Live song ends, the server starts the next one, also when no page is open
 
 ## Data
 
-local-dj keeps its data in `~/.local/share/local-dj/state.json`.
+local-dj keeps its data in `~/.local/share/local-dj/`: the songs it found in `tracks.json`, everything else in `state.json`.
 
 - Set `LOCAL_DJ_DATA` to use another folder.
 - Set `PORT` to use another port. The default port is 4300.

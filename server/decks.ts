@@ -22,8 +22,16 @@ export class Decks extends EventEmitter<{ deck: [DeckState]; live: [] }> {
       deck.on("change", (state) => this.emit("deck", state));
     }
 
+    library.on("live", () => this.emit("live"));
+
     live.on("ended", () => {
       this.#ended().catch((error: unknown) =>
+        console.error("Could not play the next song.", error),
+      );
+    });
+
+    live.on("failed", (reason, loadedPaused) => {
+      this.#failed(reason, loadedPaused).catch((error: unknown) =>
         console.error("Could not play the next song.", error),
       );
     });
@@ -101,12 +109,31 @@ export class Decks extends EventEmitter<{ deck: [DeckState]; live: [] }> {
     if (this.live.state.gap > 0 && hasQueued) {
       await this.#finishPlaying();
       await this.live.stop();
-      this.emit("live");
 
       if (!(await this.live.silence())) return;
     }
 
     await this.next();
+  }
+
+  /**
+   * The song that mpv could not play is marked as failed, with mpv's reason,
+   * and the set goes on as after a song that ended, with the silence too.
+   * A song that was loaded paused, such as after a restart of local-dj,
+   * does not start the next song, so the music never starts by itself.
+   */
+  async #failed(reason: string, loadedPaused: boolean) {
+    const playing = this.#library.live.find((entry) => entry.status === "playing");
+
+    if (playing) await this.#library.fail(playing.id, `Could not play: ${reason}.`);
+
+    if (loadedPaused) {
+      await this.live.stop();
+
+      return;
+    }
+
+    await this.#ended();
   }
 
   async #finishPlaying() {
@@ -121,7 +148,6 @@ export class Decks extends EventEmitter<{ deck: [DeckState]; live: [] }> {
     const entry = await this.#library.play(entryId);
 
     await this.live.load(this.#library.track(entry.trackId), { paused: false });
-    this.emit("live");
 
     return entry;
   }
@@ -139,7 +165,6 @@ export class Decks extends EventEmitter<{ deck: [DeckState]; live: [] }> {
 
     await this.#finishPlaying();
     await this.live.stop();
-    this.emit("live");
   }
 
   close() {

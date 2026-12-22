@@ -93,6 +93,5 @@ export function addPlaylistToLive(playlist: Playlist) {
     method: "POST",
     op: "updateRecord",
     records: [cacheKeyFor(playlist)],
-    cacheOptions: { types: ["live-entry"] },
   });
 }

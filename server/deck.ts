@@ -28,6 +28,10 @@ export interface DeckState {
    * Seconds until the silence ends and the next song starts. 0 when there is no silence.
    */
   gapLeft: number;
+  /**
+   * mpv stopped by itself. The deck plays nothing until `restart`.
+   */
+  crashed: boolean;
 }
 
 export interface Output {
@@ -45,6 +49,12 @@ export interface DeckOptions {
   mpvArgs?: string[];
 }
 
+interface Track {
+  id: string;
+  path: string;
+  duration: number;
+}
+
 interface Reply {
   request_id?: number;
   error?: string;
@@ -52,6 +62,7 @@ interface Reply {
   event?: string;
   name?: string;
   reason?: string;
+  file_error?: string;
 }
 
 interface Pending {
@@ -137,22 +148,82 @@ async function connect(path: string) {
  * One mpv process that plays one song at a time to one audio device.
  * Preview and Live each have a deck, so each can play to its own device at the same time.
  */
-export class Deck extends EventEmitter<{ change: [DeckState]; ended: [] }> {
+/**
+ * The API answers 503 for it: the deck works again after a restart.
+ */
+export class MpvStopped extends Error {}
+
+/**
+ * Starts mpv and connects to its IPC socket.
+ */
+async function startMpv(id: DeckId, outputId: string, volume: number, mpvArgs: string[]) {
+  const path = socketPath(id);
+  const child = spawn(
+    mpv(),
+    [
+      "--idle=yes",
+      "--no-video",
+      "--no-terminal",
+      "--pause",
+      `--audio-device=${outputId}`,
+      `--volume=${volume}`,
+      `--input-ipc-server=${path}`,
+    ].concat(mpvArgs),
+    { stdio: "ignore" },
+  );
+
+  const failed = new Promise<never>((_, reject) => {
+    child.once("error", (error) =>
+      reject(
+        new Error(
+          `Could not start mpv. Install mpv from https://mpv.io/installation/ to play audio. (${error.message})`,
+        ),
+      ),
+    );
+  });
+
+  try {
+    return { process: child, socket: await Promise.race([connect(path), failed]) };
+  } catch (error) {
+    child.kill();
+    throw error;
+  }
+}
+
+/**
+ * One mpv process that plays one song at a time to one audio device.
+ * Preview and Live each have a deck, so each can play to its own device at the same time.
+ */
+/**
+ * `failed` comes when mpv cannot play the loaded file, with mpv's reason,
+ * and whether the file was loaded paused.
+ */
+export class Deck extends EventEmitter<{
+  change: [DeckState];
+  ended: [];
+  failed: [reason: string, loadedPaused: boolean];
+}> {
   readonly state: DeckState;
 
-  #process: ChildProcess;
-  #socket: Socket;
+  #mpvArgs: string[];
+  #process!: ChildProcess;
+  #socket!: Socket;
   #pending = new Map<number, Pending>();
   #nextRequest = 1;
   #buffer = "";
   #lastPositionEmit = 0;
   #silence: { timer: NodeJS.Timeout; done: (ended: boolean) => void } | undefined;
+  #closed = false;
+  /**
+   * The loaded song, so a restart can load it again.
+   */
+  #track: Track | undefined;
+  #fileLoaded: Pending | undefined;
+  #loadedPaused = true;
 
   private constructor(
     id: DeckId,
-    process: ChildProcess,
-    socket: Socket,
-    options: { outputId: string; volume: number; gap: number },
+    options: { outputId: string; volume: number; gap: number; mpvArgs: string[] },
   ) {
     super();
     this.state = {
@@ -161,54 +232,114 @@ export class Deck extends EventEmitter<{ change: [DeckState]; ended: [] }> {
       position: 0,
       duration: 0,
       paused: true,
+      outputId: options.outputId,
+      volume: options.volume,
+      gap: options.gap,
       gapLeft: 0,
-      ...options,
+      crashed: false,
     };
-    this.#process = process;
-    this.#socket = socket;
-    socket.setEncoding("utf8");
-    socket.on("data", (chunk: string) => this.#receive(chunk));
+    this.#mpvArgs = options.mpvArgs;
   }
 
   static async start(id: DeckId, options: DeckOptions = {}) {
-    const path = socketPath(id);
-    const outputId = options.outputId ?? "auto";
-    const volume = clampVolume(options.volume ?? 100);
-    const child = spawn(
-      mpv(),
-      [
-        "--idle=yes",
-        "--no-video",
-        "--no-terminal",
-        "--pause",
-        `--audio-device=${outputId}`,
-        `--volume=${volume}`,
-        `--input-ipc-server=${path}`,
-      ].concat(options.mpvArgs ?? []),
-      { stdio: "ignore" },
-    );
-
-    const failed = new Promise<never>((_, reject) => {
-      child.once("error", (error) =>
-        reject(
-          new Error(
-            `Could not start mpv. Install mpv from https://mpv.io/installation/ to play audio. (${error.message})`,
-          ),
-        ),
-      );
-    });
-    const deck = new Deck(id, child, await Promise.race([connect(path), failed]), {
-      outputId,
-      volume,
+    const deck = new Deck(id, {
+      outputId: options.outputId ?? "auto",
+      volume: clampVolume(options.volume ?? 100),
       gap: clampGap(options.gap ?? 0),
+      mpvArgs: options.mpvArgs ?? [],
     });
 
-    await deck.#command("observe_property", 1, "time-pos");
-    await deck.#command("observe_property", 2, "duration");
-    await deck.#command("observe_property", 3, "pause");
-    await deck.#command("observe_property", 4, "volume");
+    await deck.#startMpv();
 
     return deck;
+  }
+
+  get pid() {
+    return this.#process.pid;
+  }
+
+  async #startMpv() {
+    const { process, socket } = await startMpv(
+      this.state.id,
+      this.state.outputId,
+      this.state.volume,
+      this.#mpvArgs,
+    );
+
+    this.#process = process;
+    this.#socket = socket;
+    this.#buffer = "";
+    socket.setEncoding("utf8");
+    socket.on("data", (chunk: string) => this.#receive(chunk));
+    socket.on("close", () => this.#lost());
+    socket.on("error", (error) =>
+      console.error(`The ${this.state.id} deck lost its connection to mpv.`, error),
+    );
+
+    await this.#command("observe_property", 1, "time-pos");
+    await this.#command("observe_property", 2, "duration");
+    await this.#command("observe_property", 3, "pause");
+    await this.#command("observe_property", 4, "volume");
+  }
+
+  #stopped() {
+    return new MpvStopped(`mpv for the ${this.state.id} deck stopped. Restart it.`);
+  }
+
+  /**
+   * Without this, a request that waits for mpv after mpv stopped would never get an answer.
+   */
+  #lost() {
+    const error = this.#stopped();
+
+    for (const pending of this.#pending.values()) pending.reject(error);
+
+    this.#pending.clear();
+    this.#fileLoaded?.reject(error);
+    this.#fileLoaded = undefined;
+
+    if (this.#closed) return;
+
+    console.error(`mpv for the ${this.state.id} deck stopped.`);
+    this.#process.kill();
+    this.state.crashed = true;
+    this.endSilence();
+    this.#changed();
+  }
+
+  #restarting: Promise<void> | undefined;
+
+  /**
+   * Starts a new mpv after a crash, with the song that was loaded, at the same position,
+   * playing or paused as before. Two pages can ask at once, and one mpv starts.
+   */
+  restart() {
+    if (!this.state.crashed) return Promise.resolve();
+
+    this.#restarting ??= this.#restart().finally(() => (this.#restarting = undefined));
+
+    return this.#restarting;
+  }
+
+  async #restart() {
+    const { position, paused } = this.state;
+
+    await this.#startMpv();
+    this.state.crashed = false;
+
+    if (this.#track) {
+      /**
+       * mpv refuses a seek before the file is open.
+       */
+      const opened = new Promise((resolve, reject) => (this.#fileLoaded = { resolve, reject }));
+
+      await this.load(this.#track, { paused: true });
+      await opened;
+      await this.seek(position);
+      await this.setPaused(paused);
+    } else {
+      this.#changed();
+    }
   }
 
   #receive(chunk: string) {
@@ -234,6 +365,23 @@ export class Deck extends EventEmitter<{ change: [DeckState]; ended: [] }> {
       } else {
         pending?.reject(new Error(`mpv: ${reply.error}`));
       }
+
+      return;
+    }
+
+    if (reply.event === "file-loaded") {
+      this.#fileLoaded?.resolve(undefined);
+      this.#fileLoaded = undefined;
+
+      return;
+    }
+
+    if (reply.event === "end-file" && reply.reason === "error") {
+      const reason = reply.file_error ?? "unknown error";
+
+      this.#fileLoaded?.reject(new Error(`mpv could not open the song: ${reason}.`));
+      this.#fileLoaded = undefined;
+      this.emit("failed", reason, this.#loadedPaused);
 
       return;
     }
@@ -272,6 +420,8 @@ export class Deck extends EventEmitter<{ change: [DeckState]; ended: [] }> {
   }
 
   #command(...command: unknown[]) {
+    if (this.#socket.destroyed) return Promise.reject(this.#stopped());
+
     const request_id = this.#nextRequest++;
 
     return new Promise<unknown>((resolve, reject) => {
@@ -280,9 +430,11 @@ export class Deck extends EventEmitter<{ change: [DeckState]; ended: [] }> {
     });
   }
 
-  async load(track: { id: string; path: string; duration: number }, options: { paused: boolean }) {
+  async load(track: Track, options: { paused: boolean }) {
+    this.#loadedPaused = options.paused;
     await this.#command("set_property", "pause", options.paused);
     await this.#command("loadfile", track.path, "replace");
+    this.#track = track;
     this.state.trackId = track.id;
     this.state.position = 0;
     this.state.duration = track.duration;
@@ -363,6 +515,7 @@ export class Deck extends EventEmitter<{ change: [DeckState]; ended: [] }> {
 
   async stop() {
     await this.#command("stop");
+    this.#track = undefined;
     this.state.trackId = null;
     this.state.position = 0;
     this.state.duration = 0;
@@ -377,6 +530,7 @@ export class Deck extends EventEmitter<{ change: [DeckState]; ended: [] }> {
   }
 
   close() {
+    this.#closed = true;
     this.endSilence();
     this.#socket.destroy();
     this.#process.kill();

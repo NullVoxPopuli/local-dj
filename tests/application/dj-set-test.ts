@@ -612,4 +612,50 @@ module("Application | a DJ set", function (hooks) {
 
     assert.deepEqual(liveEntries(), playing);
   });
+
+  test("when a player stops, a dialog asks to restart it, and the song plays on", async function (assert) {
+    await visit("/");
+    await click("[aria-label='Add Bravo to Live']");
+
+    const playing = liveEntries().filter((entry) => entry.endsWith(":playing"));
+
+    assert.dom("[data-test-player-stopped]").isNotVisible("no dialog while both players run");
+
+    await fetch("/api/test/crash/live", { method: "POST" });
+    await waitFor("[data-test-player-stopped][open]", { timeout: 5000 });
+    assert.dom("[data-test-player-stopped]").includesText("The Live player stopped.");
+
+    await click("[data-test-restart-player]");
+    await waitUntil(() => !document.querySelector("[data-test-player-stopped][open]"), {
+      timeout: 5000,
+    });
+
+    assert.dom("[data-test-player-stopped]").isNotVisible("the dialog closes after the restart");
+    assert.deepEqual(
+      liveEntries().filter((entry) => entry.endsWith(":playing")),
+      playing,
+      "Live has the same song",
+    );
+  });
+
+  test("a song that cannot play shows the reason, and Live goes on", async function (assert) {
+    const response = await fetch("/api/test/broken-folder", { method: "POST" });
+    const { id } = (await response.json()) as { id: string };
+
+    await visit("/?q=broken");
+    await click("[aria-label='Add broken to Live']");
+    await click("[aria-label='Play broken now']");
+    await waitFor("[data-test-live-error]", { timeout: 5000 });
+
+    assert
+      .dom("[data-test-live-error]")
+      .hasText("Could not play: unrecognized file format.", "the reason from mpv shows");
+    assert.true(liveEntries().includes("broken:failed"), "the song is marked as failed");
+
+    /**
+     * Removing the folder takes the song out of Live. The page shows that before the test ends.
+     */
+    await fetch(`/api/library-folders/${id}`, { method: "DELETE" });
+    await waitUntil(() => !document.querySelector("[data-test-live-error]"), { timeout: 5000 });
+  });
 });

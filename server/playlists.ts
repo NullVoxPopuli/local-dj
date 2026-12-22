@@ -107,6 +107,46 @@ function normalized(text: string) {
   return text.toLowerCase().replace(/\s+/g, " ").trim();
 }
 
+export interface TrackIndex {
+  byPath: Map<string, Track>;
+  /**
+   * By lowercase file name, because a match by the end of the path needs at least the file name.
+   */
+  byName: Map<string, { track: Track; parts: string[] }[]>;
+  byLabel: Map<string, Track>;
+}
+
+/**
+ * Built once for each version of the library, because a library can have 100,000 songs
+ * and every request for a playlist matches its entries.
+ */
+export function indexTracks(tracks: Iterable<Track>): TrackIndex {
+  const byPath = new Map<string, Track>();
+  const byName = new Map<string, { track: Track; parts: string[] }[]>();
+  const byLabel = new Map<string, Track>();
+
+  for (const track of tracks) {
+    const parts = pathParts(track.path);
+    const name = parts.at(-1) ?? "";
+    const title = normalized(track.title);
+
+    byPath.set(track.path, track);
+
+    const sameName = byName.get(name);
+
+    if (sameName) {
+      sameName.push({ track, parts });
+    } else {
+      byName.set(name, [{ track, parts }]);
+    }
+
+    byLabel.set(normalized(track.artist ? `${track.artist} - ${track.title}` : track.title), track);
+    byLabel.set(title, byLabel.get(title) ?? track);
+  }
+
+  return { byPath, byName, byLabel };
+}
+
 /**
  * Finds the library song for each playlist entry:
  * 1. the same path,
@@ -114,16 +154,7 @@ function normalized(text: string) {
  *    or with paths relative to the playlist,
  * 3. "Artist - Title" or "Title" from `#EXTINF`.
  */
-export function matchEntries(entries: PlaylistEntry[], tracks: Track[]) {
-  const byPath = new Map(tracks.map((track) => [track.path, track]));
-  const trackParts = tracks.map((track) => ({ track, parts: pathParts(track.path) }));
-  const byLabel = new Map<string, Track>();
-
-  for (const track of tracks) {
-    byLabel.set(normalized(track.artist ? `${track.artist} - ${track.title}` : track.title), track);
-    byLabel.set(normalized(track.title), byLabel.get(normalized(track.title)) ?? track);
-  }
-
+export function matchEntries(entries: PlaylistEntry[], { byPath, byName, byLabel }: TrackIndex) {
   const trackIds: string[] = [];
   const missing: string[] = [];
 
@@ -134,7 +165,7 @@ export function matchEntries(entries: PlaylistEntry[], tracks: Track[]) {
       const parts = pathParts(entry.path);
       let best = 0;
 
-      for (const candidate of trackParts) {
+      for (const candidate of byName.get(parts.at(-1) ?? "") ?? []) {
         const shared = sharedTail(parts, candidate.parts);
 
         if (shared > best) {
